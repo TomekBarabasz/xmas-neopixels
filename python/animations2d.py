@@ -329,15 +329,20 @@ class Scroll(Anim):
        hue_speed : how fast the colours travel, degrees per second (0 = static)
        bg      : 0 black, 1 dim raster bars, 2 star field
        smooth  : 1 = cross-fade between columns while scrolling (smoother but softer)
+       fade_ms : time constant of the colour change of a single lamp. A lamp never jumps to the
+                 new colour, it glides to it on every step, independently of the scrolling speed.
+                 0 = off; too big compared to the time one column takes = smeared text
     """
     DEFAULTS = dict(text='WESOLYCH SWIAT!  ', speed=500, font=1, spacing=2, zoom=200, wave=3, wave_len=24, wave_speed=100,
-                    color=0, hue_min=0, hue_max=360, hue_inc=20, hue_speed=100, bg=1, smooth=1, brightness=100)
+                    color=0, hue_min=0, hue_max=360, hue_inc=20, hue_speed=100, bg=1, smooth=1, fade_ms=60, brightness=100)
 
     def setup(self):
         self.font = Font(bold=self.p.font == 1)
         text = str(self.p.text)
         self.cols = [0] * self.g.cols + self.font.columns(text, self.p.spacing)      # start with an empty screen
         self.pos = 0.0
+        self.tgt = [(0, 0, 0)] * self.g.n      # colours the lamps are heading to
+        self.out = self.g.fbuf()               # colours shown now
         rnd = random.Random(3)
         self.stars = [(rnd.randrange(self.g.rows), rnd.uniform(1.5, 7), rnd.random() * 50) for _ in range(14)]
         self.chrome = make_lut([(0, (20, 40, 255)), (.42, (150, 220, 255)), (.5, (255, 255, 255)), (.52, (120, 40, 0)), (1, (255, 220, 0))])
@@ -381,7 +386,8 @@ class Scroll(Anim):
         ipos = math.floor(self.pos)
         frac = (self.pos - ipos) if p.smooth else 0.0
         zoom = p.zoom / 100
-        px = g.black()
+        tgt = self.tgt
+        out = self.out
         fh = self.font.h
         for idx, c, row, _, _ in g.pts:
             # background
@@ -397,21 +403,29 @@ class Scroll(Anim):
             else:
                 bgc = (0, 0, 0)
             # text : the sine offset follows the *screen* column
-            oy = g.hh + p.wave * math.sin((c + frac) * 6.283 / max(1, p.wave_len) + t * 2.5 * p.wave_speed / 100)
+            oy = g.hh + p.wave * math.sin(c * 6.283 / max(1, p.wave_len) + t * 2.5 * p.wave_speed / 100)
             fy = (row - oy) / zoom + fh / 2          # font row at the centre of the lamp
             h = 0.5 / zoom
             if fy + h <= 0 or fy - h >= fh:
-                px[idx] = to_rgb(bgc, self.bri)
+                tgt[idx] = bgc
                 continue
             tc = ipos + c
             cov = self.coverage(tc, fy - h, fy + h)
             if frac > 0:
                 cov = cov * (1 - frac) + self.coverage(tc + 1, fy - h, fy + h) * frac
             if cov <= 0:
-                px[idx] = to_rgb(bgc, self.bri)
+                tgt[idx] = bgc
             else:
                 cov = min(1.0, cov * 1.25)
-                px[idx] = to_rgb(mix3(bgc, self.text_color(fy / fh, tc + frac, t), cov), self.bri)
+                tgt[idx] = mix3(bgc, self.text_color(fy / fh, tc + frac, t), cov)
+        # every lamp glides from its current colour towards the target one. This runs on
+        # every step() - it depends only on dt, not on the scrolling speed
+        k = 1.0 - math.exp(-dt * 1000 / p.fade_ms) if p.fade_ms > 0 else 1.0
+        px = g.black()
+        for idx in range(g.n):
+            o, tg = out[idx], tgt[idx]
+            o[0] += (tg[0] - o[0]) * k; o[1] += (tg[1] - o[1]) * k; o[2] += (tg[2] - o[2]) * k
+            px[idx] = to_rgb(o, self.bri)
         return px
 
 # --------------------------------------------------------------------------------------

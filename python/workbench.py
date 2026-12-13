@@ -1,7 +1,7 @@
 import pygame,sys,argparse,unittest,re
 from pathlib import Path
 from datetime import datetime
-from time import sleep
+from time import sleep,perf_counter
 from animations import (
     HorizontalWave,
     RandomWalk,
@@ -116,16 +116,21 @@ def main(Args):
     screen = pygame.display.set_mode(screen_size)
     background=0,0,0
     
-    tm = datetime.utcnow()
+    clock = pygame.time.Clock()
+    tm = perf_counter()
     while True:
         events = pygame.event.get()
         if got_quit_event(events):
             break
         screen.fill(background)
-        colors = animation.step( (datetime.utcnow()-tm).total_seconds() )
+        # dt = real time since the previous step (including drawing), so animations run
+        # at the same speed as on the controller
+        now = perf_counter()
+        dt,tm = now-tm,now
+        colors = animation.step(dt)
         drawNeopixels(screen,height,colors,Config,Args)
         pygame.display.flip()
-        tm = datetime.utcnow()
+        clock.tick(Args.fps)
     
 #-a=hwave,delay_ms=50,hue_step=20,hue_inc=20
 if __name__ == '__main__':
@@ -134,6 +139,7 @@ if __name__ == '__main__':
     parser.add_argument("-test", action='store_true', help='execute unittests')
     parser.add_argument("-display","-d",type=str, help="screen size width,height")
     parser.add_argument("-animation","-a",type=str, help="animation name and params, ex.: a=hwave,delay_ms=50,hue_step=20,hue_inc=20")
+    parser.add_argument("-fps",type=int, default=120, help='frame rate limit')
     parser.add_argument("-jitter","-j",type=int, default=0, help='random misalignment of lamps in screen pixels (like on the real wall)')
     parser.add_argument("-uniform_spacing", "-u", action='store_true', help='uniform pixel spacing')
     Args = parser.parse_args()
