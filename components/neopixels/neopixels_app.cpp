@@ -249,12 +249,12 @@ extern "C" void neopixel_main(void* params)
 {
     auto loop_handle = reinterpret_cast<esp_event_loop_handle_t>(params);
 #if 0
-    RMTDriverConfig rmt[] = {{GPIO_NUM_16, RMT_CHANNEL_0, 4}, {GPIO_NUM_17, RMT_CHANNEL_4, 4}};
+    RMTDriverConfig rmt[] = {{GPIO_NUM_16, 4}, {GPIO_NUM_17, 4}};
     LedSegmentConfig segments[] = { {150, SegmentType::WS2811, DriverType::RMT, &rmt[0]},
                                     {150, SegmentType::WS2811, DriverType::RMT, &rmt[1]} };
     LedStripConfig cfg = {1,2,segments};
 #else
-    RMTDriverConfig rmt = {GPIO_NUM_16, RMT_CHANNEL_0, 8};
+    RMTDriverConfig rmt = {GPIO_NUM_16, 8};
     LedSegmentConfig segment {450, SegmentType::WS2811, DriverType::RMT, &rmt};
     LedStripConfig cfg = {1,1,&segment};
 #endif
