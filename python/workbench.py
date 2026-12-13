@@ -9,15 +9,15 @@ from animations import (
     DigitalRain, 
     #DigitalRain_TestCase, 
     GameOfLife, 
-    Plasma,
     WorleyNoise,
-    Lava,
     Metaballs,
     Fire,
     Lissajous,
     Lissajous_TestCase
 )
+from animations2d import ANIMATIONS_2D
 from utils import loadConfigFile
+from random import Random
 
 def got_quit_event(events):
     for event in events:
@@ -32,6 +32,9 @@ def drawNeopixels(screen,height,colors,config,args):
     psize = config.pixel_size
     psx,psy = config.pixel_spacing_h, config.pixel_spacing_v
     ox = psx
+    # optional random misalignment of the lamps, like on the real wall
+    rnd = Random(1)
+    jitter = args.jitter or 0
     
     for ist,np,step in config.strips:
         start,end,step = (ist,ist+np,1) if step==1 else (ist+np-1,ist-1,-1)
@@ -39,7 +42,7 @@ def drawNeopixels(screen,height,colors,config,args):
         oy = dy
         for ci in range(start,end,step):            
             try:
-                pygame.draw.rect(screen,colors[ci],(ox,oy,psize,psize),0)
+                pygame.draw.rect(screen,colors[ci],(ox+rnd.randint(-jitter,jitter),oy+rnd.randint(-jitter,jitter),psize,psize),0)
             except:
                 print(f' strip ( {ist},{np},{step} )')
                 print(f'idx {ci} ox={ox} oy={oy} color {colors[ci]}')
@@ -50,38 +53,47 @@ def drawNeopixels(screen,height,colors,config,args):
 def parseAnimationParameters(name_and_params):
     class Params:
         pass
-    #format :name,param=val.[BHI][,param=val.[BHI]]
-    rxPrm = re.compile( r'(.+)=([\dabcdefx-]+)(\.([BHI]))*' )
-    np = name_and_params.split(',')
-    name = np[0]
-    if len(np)==1:
+    #format :name,param=val[.BHI][,param=val[.BHI]]
+    #val is a number (dec or 0x..) or any text; a text value may contain commas
+    parts = name_and_params.split(',')
+    name = parts[0]
+    if len(parts)==1:
         return name,None
     params = Params()
-    for prm in np[1:]:
-        m = rxPrm.match(prm)
-        if m is None:
-            print('invalid parameter',prm)
-        else:
-            pn = m.groups()[0]
-            v = m.groups()[1]
-            v = int(v, 16 if v[0:2]=='0x' else 10)
-            typ = m.groups()[3]
-            setattr(params,pn, v)
+    last = None
+    for prm in parts[1:]:
+        if '=' not in prm:
+            if last is not None and isinstance(getattr(params,last),str):
+                setattr(params,last, getattr(params,last) + ',' + prm)
+            else:
+                print('invalid parameter',prm)
+            continue
+        pn,v = prm.split('=',1)
+        m = re.fullmatch(r'(-?(?:0x[\da-fA-F]+|\d+))(?:\.[BHI])?', v)
+        setattr(params,pn, int(m.group(1),0) if m else v)
+        last = pn
     return name,params
 
+Animations = {  'hwave' : HorizontalWave,
+                'rwalk' : RandomWalk,
+                'drain' : DigitalRain,
+                'gol'   : GameOfLife,
+                'worley': WorleyNoise,
+                'mballs': Metaballs,
+                'fire'  : Fire,
+                'lissajous' : Lissajous
+}
+
 def createAnimation(name_and_params,config):
-    name,params = parseAnimationParameters(name_and_params)
-    Animations = {  'hwave' : HorizontalWave,
-                    'rwalk' : RandomWalk,
-                    'drain' : DigitalRain,
-                    'gol'   : GameOfLife,
-                    'plasma': Plasma,
-                    'lava'  : Lava,
-                    'worley': WorleyNoise,
-                    'mballs': Metaballs,
-                    'fire'  : Fire,
-                    'lissajous' : Lissajous
-    }
+    name,params = parseAnimationParameters(name_and_params or 'list')
+    if name in ANIMATIONS_2D:
+        #new style animations : all parameters have defaults
+        return ANIMATIONS_2D[name](params,config)
+    if name not in Animations:
+        print('available animations:')
+        for n,a in {**Animations, **ANIMATIONS_2D}.items():
+            print(f'  {n:10} {a.getParams() if hasattr(a,"getParams") else ""}')
+        return None
     if params is None:
         print("please provide animation parametrers :", Animations[name].getParams())
         return None
@@ -122,6 +134,7 @@ if __name__ == '__main__':
     parser.add_argument("-test", action='store_true', help='execute unittests')
     parser.add_argument("-display","-d",type=str, help="screen size width,height")
     parser.add_argument("-animation","-a",type=str, help="animation name and params, ex.: a=hwave,delay_ms=50,hue_step=20,hue_inc=20")
+    parser.add_argument("-jitter","-j",type=int, default=0, help='random misalignment of lamps in screen pixels (like on the real wall)')
     parser.add_argument("-uniform_spacing", "-u", action='store_true', help='uniform pixel spacing')
     Args = parser.parse_args()
     if Args.test:

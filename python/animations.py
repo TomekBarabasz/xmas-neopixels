@@ -1,4 +1,4 @@
-import unittest,math
+import unittest,math,random
 from itertools import accumulate,count
 from bisect import bisect_left
 from dataclasses import dataclass
@@ -377,126 +377,6 @@ class DigitalRain_TestCase(unittest.TestCase):
                 break
             print( hmin,hmax )
 
-class TextScroll:
-    @dataclass
-    class Line:
-        state : int #1 - drawing 0 - waiting        
-        pos : int
-        length : int # tail length
-        delay : int # number of ticks delay before new
-    
-    def __init__(self, params, cfg):
-        strips = cfg.strips
-        longestLine = max( [s[1] for s in strips])
-        self.totPixels = totalPixels(strips)
-        self.pixels = [(0,0,0)] * self.totPixels
-        self.dt = 0
-        self.params = params
-  
-    @staticmethod
-    def getParams():
-        return 'delay_ms.H,text.S,speed.B,mode.B'
-
-    def step(self, dt):
-        self.dt += dt
-        if self.dt * 1000 > self.params.delay_ms:
-            self.dt = 0
-  
-        return self.pixels
-
-class TextScroll_TestCase(unittest.TestCase):
-    def test_001(self):
-        pass
-
-class Plasma:
-    @dataclass
-    class SineWave:
-        origin : (int,int)
-        phase : int
-        phase_speed : int
-        size : int
-        amplitude : int
-        move : int
-        color : (int,int,int)
-    
-    def __init__(self, params, cfg):
-        strips = cfg.strips
-        self.totalPixels = totalPixels(strips)
-        self.pixels = [(0,0,0)] * self.totalPixels
-        self.dt = 0
-        self.params = params
-        self.positionMatrix = makePositionMatrix(strips)
-        self.blobs = [(origin,size,mv,hsv)]
-        self.sin_table = [math.sin(math.pi/2/256*x) for x in range(256)]
-        self.width = len(strips)
-        self.height = longestStrip(strips)
-        self.waves = makeWaves(self.params)
-
-    @staticmethod
-    def makeWaves(params,width,height):
-        Waves = []
-        for i in count(1):
-            if hasattr(params,f'wave{i}'):
-                size,ampl,phase_speed, move_speed,color = getattr(params, f'wave{i}')
-                w = SineWave( (randrange(0,width,),randrange(0,height)), randrange(0,256), phase_speed, size, ampl, move_speed, color )
-                Waves.append(w)
-            else:
-                break
-        return Waves
-    
-    def sin(self, x):
-        n = x / 256
-        x = x % 256
-        if n & 1: x = 256-x
-        #revert 1 3 5 7 i.e. sin_table[256-x]
-        #invert 2 3  6 7 10 11 -1*sin_table[x]
-        s = -1 if n//1 & 1 else 1
-        return s * self.sin_table[x]
-        #if n==0: return self.sin_table[x]
-        #elif n==1: return self.sin_table[256-x]
-        #elif n==2: return -self.sin_table[x]
-        #elif n==3: return -self.sin_table[256-x]
-
-    def drawWave(self, wave):
-        for line in self.positionMatrix:
-            for px,py,i in line:
-                r = math.sqrt( (wave.origin[0] - px)**2 + (wave.origin[1]-py)**2 ) * wave.size
-                ampl = wave.ampl * self.sin(r + wave.phase)
-    
-    def step(self, dt):
-        self.dt += dt
-        if self.dt * 1000 > self.params.delay_ms:
-            self.dt = 0
-            self.pixels = [(0,0,0)] * self.totalPixels
-            for wave in self.Waves:
-                self.drawWave(wave)
-                wave.phase += wave.phase_speed
-        return self.pixels
-
-class Plasma_TestCase(unittest.TestCase):
-    def test_001(self):
-        #strips = [[0,5,1],[7,4,-1],[12,6,1]]
-        strips=[
-        [0,28,1],
-        [29,27,-1],
-        [57,28,1],
-        [86,26,-1],
-        [113,28,1],
-        [142,28,-1],
-        [171,28,1],
-        [200,28,-1],
-        [229,27,1],
-        [257,27,-1],
-        [285,27,1],
-        [313,28,-1],
-        [342,28,1],
-        [371,28,-1],
-        [402,22,1],
-        [425,22,-1]]
-        Pm =makePositionMatrix(strips)
-        for p in Pm:
-            print(p)
-
 class WorleyNoise:      
     def __init__(self, params, cfg):
         strips = cfg.strips
@@ -578,24 +458,6 @@ class WorleyNoise:
 class WorleyNoise_TestCase(unittest.TestCase):
     def test_001(self):
         pass
-
-class Lava:
-    def __init__(self, params, cfg):
-        strips = cfg.strips
-        self.totalPixels = totalPixels(strips)
-        self.pixels = [(0,0,0)] * self.totalPixels
-        self.dt = 0
-        self.params = params
-        self.positionMatrix = makePositionMatrix(strips)
-    
-    def step(self, dt):
-        self.dt += dt
-        if self.dt * 1000 > self.params.delay_ms:
-            self.dt = 0
-            # recreate pixels array
-            # self.pixels = [(0,0,0)] * self.totalPixels
-
-        return self.pixels
 
 class Fire:
     @staticmethod
