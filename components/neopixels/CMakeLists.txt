@@ -1,8 +1,7 @@
 idf_component_register(SRCS
     neopixels_drv.cpp
     neopixels_app.cpp
-    random.cpp
-    neopixels_audio.cpp
+    #neopixels_audio.cpp
     animations.cpp
     collections.cpp
     math_utils.cpp
@@ -16,5 +15,5 @@ idf_component_register(SRCS
     ScrollAnimation.cpp
     font_data.cpp
 INCLUDE_DIRS "include"
-#    REQUIRES ...
+    REQUIRES driver esp_event
 )
