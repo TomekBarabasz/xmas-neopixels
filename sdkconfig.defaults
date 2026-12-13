@@ -1,0 +1,6 @@
+# Settings needed for OTA updates (used when sdkconfig is created from scratch;
+# an existing sdkconfig has to be changed with "idf.py menuconfig", see README)
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y

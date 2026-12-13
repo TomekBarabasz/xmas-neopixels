@@ -33,3 +33,23 @@ Presets for `led-control.py` are in `python/animations.txt`.
 ## mobile-pilot
 Tiles are defined in `AnimationDefs.cs` (animation id + list of parameters). Tap a tile to start the animation,
 hold it for 3 seconds to open its settings; settings are remembered on the phone.
+
+## Firmware update over WiFi (OTA)
+The controller listens on TCP port 1235 for a new firmware (`main/ota_server.cpp`):
+
+    idf.py build
+    python python/ota-flash.py 192.168.1.10
+
+The lamps go dark during the update, then the controller restarts into the new firmware. If the new
+firmware does not come up (crash, no WiFi), the bootloader returns to the previous one. There is no
+authentication - anyone in the WiFi network can send a firmware.
+
+One-time setup (changes the partition table, so it has to be flashed over USB):
+
+1. `idf.py menuconfig`
+   - Serial flasher config -> Flash size -> **4 MB**
+   - Partition Table -> **Custom partition table CSV**, file `partitions.csv`
+   - Bootloader config -> **Enable app rollback support**
+2. `idf.py build flash` over USB (bootloader, partition table and the application are all rewritten).
+
+`sdkconfig.defaults` contains the same settings for a build without an existing `sdkconfig`.

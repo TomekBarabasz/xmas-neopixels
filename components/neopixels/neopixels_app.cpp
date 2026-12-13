@@ -114,10 +114,8 @@ static void execute_CmdSet(LedStrip *strip, void *data)
     }
 }
 
-static void execute_CmdStartAnimation(LedStrip *strip,void *data)
+static void stopCurrentAnimation()
 {
-    const uint16_t animation_id = decode<uint16_t>(data);
-
     if (animationTask != NULL) {
         vTaskDelete(animationTask);
         animationTask = NULL;
@@ -126,6 +124,18 @@ static void execute_CmdStartAnimation(LedStrip *strip,void *data)
         delete currentAnimation;
         currentAnimation = nullptr;
     }
+}
+static void execute_CmdStopAnimation(LedStrip *strip)
+{
+    stopCurrentAnimation();
+    strip->fillPixelsRGB(0,strip->getLength(),{0,0,0});
+    strip->refresh(true);
+}
+static void execute_CmdStartAnimation(LedStrip *strip,void *data)
+{
+    const uint16_t animation_id = decode<uint16_t>(data);
+
+    stopCurrentAnimation();
     currentAnimation = Animation::create(strip,animation_id, data, &strips,&radomGen);
     strip->fillPixelsRGB(0,strip->getLength(),{0,0,0});
     if (currentAnimation)
@@ -213,6 +223,10 @@ static void neopixel_event_handler(void* handler_args, esp_event_base_t base, in
         case NeopixelApp::CmdReconfigure:
             ESP_LOGI(TAG, "neopixel_event_handler : CmdReconfigure");
             strip = execute_CmdReconfigure(strip,event_data);
+            break;
+        case NeopixelApp::CmdStopAnimation:
+            ESP_LOGI(TAG, "neopixel_event_handler : CmdStopAnimation");
+            execute_CmdStopAnimation(strip);
             break;
         default:
             ESP_LOGE(TAG, "neopixel_event_handler : invalid command id %d", command_id);

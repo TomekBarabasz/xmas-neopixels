@@ -7,7 +7,8 @@ enum Commands
 {
     CmdSet,
     CmdStartAnimation,
-    CmdReconfigure
+    CmdReconfigure,
+    CmdStopAnimation    // no arguments : stops the animation and switches all lamps off
 };
 struct CmdSetArgs
 {
