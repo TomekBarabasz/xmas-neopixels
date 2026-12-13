@@ -316,10 +316,12 @@ class Font:
 class Scroll(Anim):
     """Amiga style scroller.
        text    : text to scroll (use quotes: -a "scroll,text=WESOLYCH SWIAT!")
-       speed   : 500 = 7 columns per second
+       speed   : 500 = 7 columns of lamps per second
        zoom    : height of one font row in lamps * 100 (200 = 2 lamps per font row);
                  0 = automatic : the biggest size at which the letters with the wave still fit,
                  so wave=0 gives letters as tall as the whole wall
+       width   : width of the letters in % (100 = proportional to their height, less = narrower,
+                 so more letters fit on the wall)
        wave    : amplitude of the sine wave in lamps, wave_len : length in columns, wave_speed
        font    : 0 thin 5x7, 1 bold (strokes 2 columns thick, upper case only, '*' = heart)
        spacing : empty columns between letters
@@ -334,7 +336,7 @@ class Scroll(Anim):
                  new colour, it glides to it on every step, independently of the scrolling speed.
                  0 = off; too big compared to the time one column takes = smeared text
     """
-    DEFAULTS = dict(text='WESOLYCH SWIAT!  ', speed=500, font=1, spacing=2, zoom=0, wave=3, wave_len=24, wave_speed=100,
+    DEFAULTS = dict(text='WESOLYCH SWIAT!  ', speed=500, font=1, spacing=2, zoom=0, width=100, wave=3, wave_len=24, wave_speed=100,
                     color=0, hue_min=0, hue_max=360, hue_inc=20, hue_speed=100, bg=1, smooth=1, fade_ms=60, brightness=100)
 
     def setup(self):
@@ -383,11 +385,15 @@ class Scroll(Anim):
         p, g = self.p, self.g
         self.t += dt
         t = self.t
-        self.pos += dt * 7 * p.speed / 500
-        ipos = math.floor(self.pos)
-        frac = (self.pos - ipos) if p.smooth else 0.0
         # zoom=0 : as big as possible - the letters plus the wave fill the whole height
         zoom = p.zoom / 100 if p.zoom > 0 else max(1.0, (g.rows - 2 * abs(p.wave)) / self.font.h)
+        # hz : how many columns of lamps one font column takes. The letters keep their
+        # proportions when they grow : 2 lamps per font row <-> 1 column per font column
+        hz = max(0.25, zoom / 2 * p.width / 100)
+        # speed is the speed on the wall (lamp columns / s), whatever the size of the font
+        self.pos += dt * 7 * p.speed / 500 / hz
+        # smooth=0 : the text moves in steps of one whole column of lamps
+        pos = self.pos if p.smooth else math.floor(self.pos * hz) / hz
         tgt = self.tgt
         out = self.out
         fh = self.font.h
@@ -411,15 +417,20 @@ class Scroll(Anim):
             if fy + h <= 0 or fy - h >= fh:
                 tgt[idx] = bgc
                 continue
-            tc = ipos + c
-            cov = self.coverage(tc, fy - h, fy + h)
-            if frac > 0:
-                cov = cov * (1 - frac) + self.coverage(tc + 1, fy - h, fy + h) * frac
+            # the lamp column shows the text columns u0..u1 : average of what is lit there
+            u0 = pos + c / hz
+            u1 = u0 + 1 / hz
+            cov = 0.0
+            for tc in range(math.floor(u0), math.floor(u1) + 1):
+                w = min(u1, tc + 1) - max(u0, tc)
+                if w > 1e-6:
+                    cov += w * self.coverage(tc, fy - h, fy + h)
+            cov *= hz
             if cov <= 0:
                 tgt[idx] = bgc
             else:
                 cov = min(1.0, cov * 1.25)
-                tgt[idx] = mix3(bgc, self.text_color(fy / fh, tc + frac, t), cov)
+                tgt[idx] = mix3(bgc, self.text_color(fy / fh, (u0 + u1) / 2, t), cov)
         # every lamp glides from its current colour towards the target one. This runs on
         # every step() - it depends only on dt, not on the scrolling speed
         k = 1.0 - math.exp(-dt * 1000 / p.fade_ms) if p.fade_ms > 0 else 1.0
