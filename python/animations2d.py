@@ -287,8 +287,10 @@ class Aurora(Anim):
 # text scroller
 # --------------------------------------------------------------------------------------
 class Font:
-    def __init__(self, path=None):
-        path = path or Path(__file__).resolve().parent.parent / 'data' / 'font_5x7.bin'
+    FILES = ('font_5x7.bin', 'font_bold.bin')
+
+    def __init__(self, path=None, bold=False):
+        path = path or Path(__file__).resolve().parent.parent / 'data' / self.FILES[1 if bold else 0]
         d = Path(path).read_bytes()
         assert d[0:2] == b'FN', 'bad font file'
         self.w, self.h, self.first, self.count = d[2], d[3], d[4], d[5]
@@ -296,13 +298,18 @@ class Font:
 
     TRANSLIT = str.maketrans('ąćęłńóśźżĄĆĘŁŃÓŚŹŻ', 'acelnoszzACELNOSZZ')
 
-    def columns(self, text, spacing=1):
-        """text -> list of column bytes (bit 0 = top row)"""
+    def columns(self, text, spacing=1, space=3):
+        """text -> list of column bytes (bit 0 = top row). Proportional : empty columns
+        around a glyph are skipped, <spacing> columns between glyphs, ' ' is <space> wide"""
         cols = []
         for ch in text.translate(self.TRANSLIT):
             i = ord(ch) - self.first
+            if not 0 <= i < self.count: i = ord(ch.upper()) - self.first      # font without lower case
             if not 0 <= i < self.count: i = ord('?') - self.first
-            cols.extend(self.data[i * self.w:(i + 1) * self.w])
+            glyph = list(self.data[i * self.w:(i + 1) * self.w])
+            while glyph and glyph[-1] == 0: glyph.pop()
+            while glyph and glyph[0] == 0: glyph.pop(0)
+            cols.extend(glyph or [0] * (space - spacing))
             cols.extend([0] * spacing)
         return cols
 
@@ -313,17 +320,23 @@ class Scroll(Anim):
        zoom    : height of one font row in lamps * 100 (lamps are dense vertically, so 2 rows
                  of lamps per font row gives more or less square font pixels on the wall)
        wave    : amplitude of the sine wave in lamps, wave_len : length in columns, wave_speed
-       color   : 0 copper rainbow (per text row), 1 chrome, 2 rainbow along the text, 3 fire, 4 xmas
+       font    : 0 thin 5x7, 1 bold (strokes 2 columns thick, upper case only, '*' = heart)
+       spacing : empty columns between letters
+       color   : 0 hue changes from row to row (copper), 1 chrome, 2 hue changes along the text, 3 fire, 4 xmas
+       hue_min, hue_max : range of hues for color 0 and 2, in degrees (0 red, 120 green, 240 blue);
+                 a range narrower than 360 is swept back and forth, hue_max < hue_min goes through red
+       hue_inc : hue step per font row (color 0) / per text column (color 2), in degrees
+       hue_speed : how fast the colours travel, degrees per second (0 = static)
        bg      : 0 black, 1 dim raster bars, 2 star field
        smooth  : 1 = cross-fade between columns while scrolling (smoother but softer)
     """
-    DEFAULTS = dict(text='WESOLYCH SWIAT!  ', speed=70, zoom=200, wave=3, wave_len=24, wave_speed=100,
-                    color=0, bg=1, smooth=1, brightness=100)
+    DEFAULTS = dict(text='WESOLYCH SWIAT!  ', speed=70, font=1, spacing=2, zoom=200, wave=3, wave_len=24, wave_speed=100,
+                    color=0, hue_min=0, hue_max=360, hue_inc=20, hue_speed=100, bg=1, smooth=1, brightness=100)
 
     def setup(self):
-        self.font = Font()
+        self.font = Font(bold=self.p.font == 1)
         text = str(self.p.text)
-        self.cols = [0] * self.g.cols + self.font.columns(text)      # start with an empty screen
+        self.cols = [0] * self.g.cols + self.font.columns(text, self.p.spacing)      # start with an empty screen
         self.pos = 0.0
         rnd = random.Random(3)
         self.stars = [(rnd.randrange(self.g.rows), rnd.uniform(1.5, 7), rnd.random() * 50) for _ in range(14)]
@@ -335,10 +348,20 @@ class Scroll(Anim):
         """fr : 0..1 vertical position inside the glyph, tc : text column"""
         m = self.p.color
         if m == 1: return self.chrome[int(clamp01(fr) * 255)]
-        if m == 2: return hsv(tc * 0.03 - t * 0.2)
+        if m == 2: return hsv(self.hue(tc * self.p.hue_inc - t * self.p.hue_speed))
         if m == 3: return self.fire[int(clamp01(fr) * 255)]
         if m == 4: return self.xmas[int((tc * 0.045 + t * 0.3) * 256) & 255]
-        return hsv(fr * 0.45 + t * 0.35)
+        return hsv(self.hue(fr * self.font.h * self.p.hue_inc + t * self.p.hue_speed))
+
+    def hue(self, x):
+        """x [deg] -> hue 0..1 inside hue_min..hue_max"""
+        lo, hi = self.p.hue_min, self.p.hue_max
+        if hi < lo: hi += 360
+        span = hi - lo
+        if span >= 360: return x / 360
+        if span <= 0: return lo / 360
+        x %= 2 * span
+        return (lo + (x if x <= span else 2 * span - x)) / 360
 
     def coverage(self, tc, y0, y1):
         """how much of the vertical lamp span y0..y1 (in font rows) is lit in text column tc"""

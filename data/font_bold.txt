@@ -1,0 +1,409 @@
+# bold font for the scroller : 7 rows, up to 7 columns, vertical strokes are 2 columns thick
+# edit and run python/make_font.py to rebuild data/font_bold.bin
+# characters not defined here are generated from font_5x7 by doubling its columns
+# '*' is a heart
+
+char A
+.XXXX.
+XX..XX
+XX..XX
+XXXXXX
+XX..XX
+XX..XX
+XX..XX
+
+char B
+XXXXX.
+XX..XX
+XX..XX
+XXXXX.
+XX..XX
+XX..XX
+XXXXX.
+
+char C
+.XXXX.
+XX..XX
+XX....
+XX....
+XX....
+XX..XX
+.XXXX.
+
+char D
+XXXXX.
+XX..XX
+XX..XX
+XX..XX
+XX..XX
+XX..XX
+XXXXX.
+
+char E
+XXXXXX
+XX....
+XX....
+XXXXX.
+XX....
+XX....
+XXXXXX
+
+char F
+XXXXXX
+XX....
+XX....
+XXXXX.
+XX....
+XX....
+XX....
+
+char G
+.XXXX.
+XX..XX
+XX....
+XX.XXX
+XX..XX
+XX..XX
+.XXXX.
+
+char H
+XX..XX
+XX..XX
+XX..XX
+XXXXXX
+XX..XX
+XX..XX
+XX..XX
+
+char I
+XXXX
+.XX.
+.XX.
+.XX.
+.XX.
+.XX.
+XXXX
+
+char J
+....XX
+....XX
+....XX
+....XX
+XX..XX
+XX..XX
+.XXXX.
+
+char K
+XX..XX
+XX.XX.
+XXXX..
+XXX...
+XXXX..
+XX.XX.
+XX..XX
+
+char L
+XX....
+XX....
+XX....
+XX....
+XX....
+XX....
+XXXXXX
+
+char M
+XX...XX
+XXX.XXX
+XXXXXXX
+XX.X.XX
+XX...XX
+XX...XX
+XX...XX
+
+char N
+XX..XX
+XXX.XX
+XXX.XX
+XXXXXX
+XX.XXX
+XX.XXX
+XX..XX
+
+char O
+.XXXX.
+XX..XX
+XX..XX
+XX..XX
+XX..XX
+XX..XX
+.XXXX.
+
+char P
+XXXXX.
+XX..XX
+XX..XX
+XXXXX.
+XX....
+XX....
+XX....
+
+char Q
+.XXXX.
+XX..XX
+XX..XX
+XX..XX
+XXX.XX
+XX.XX.
+.XX.XX
+
+char R
+XXXXX.
+XX..XX
+XX..XX
+XXXXX.
+XXXX..
+XX.XX.
+XX..XX
+
+char S
+.XXXX.
+XX..XX
+XX....
+.XXXX.
+....XX
+XX..XX
+.XXXX.
+
+char T
+XXXXXX
+..XX..
+..XX..
+..XX..
+..XX..
+..XX..
+..XX..
+
+char U
+XX..XX
+XX..XX
+XX..XX
+XX..XX
+XX..XX
+XX..XX
+.XXXX.
+
+char V
+XX..XX
+XX..XX
+XX..XX
+XX..XX
+XX..XX
+.XXXX.
+..XX..
+
+char W
+XX...XX
+XX...XX
+XX...XX
+XX.X.XX
+XXXXXXX
+XXX.XXX
+XX...XX
+
+char X
+XX..XX
+XX..XX
+.XXXX.
+..XX..
+.XXXX.
+XX..XX
+XX..XX
+
+char Y
+XX..XX
+XX..XX
+.XXXX.
+..XX..
+..XX..
+..XX..
+..XX..
+
+char Z
+XXXXXX
+....XX
+...XX.
+..XX..
+.XX...
+XX....
+XXXXXX
+
+char 0
+.XXXX.
+XX..XX
+XX.XXX
+XXXXXX
+XXX.XX
+XX..XX
+.XXXX.
+
+char 1
+..XX..
+.XXX..
+..XX..
+..XX..
+..XX..
+..XX..
+XXXXXX
+
+char 2
+.XXXX.
+XX..XX
+....XX
+...XX.
+..XX..
+.XX...
+XXXXXX
+
+char 3
+.XXXX.
+XX..XX
+....XX
+..XXX.
+....XX
+XX..XX
+.XXXX.
+
+char 4
+...XXX
+..XXXX
+.XX.XX
+XX..XX
+XXXXXX
+....XX
+....XX
+
+char 5
+XXXXXX
+XX....
+XXXXX.
+....XX
+....XX
+XX..XX
+.XXXX.
+
+char 6
+.XXXX.
+XX....
+XX....
+XXXXX.
+XX..XX
+XX..XX
+.XXXX.
+
+char 7
+XXXXXX
+....XX
+...XX.
+..XX..
+..XX..
+..XX..
+..XX..
+
+char 8
+.XXXX.
+XX..XX
+XX..XX
+.XXXX.
+XX..XX
+XX..XX
+.XXXX.
+
+char 9
+.XXXX.
+XX..XX
+XX..XX
+.XXXXX
+....XX
+....XX
+.XXXX.
+
+char !
+XX
+XX
+XX
+XX
+XX
+..
+XX
+
+char .
+..
+..
+..
+..
+..
+XX
+XX
+
+char ,
+...
+...
+...
+...
+.XX
+.XX
+XX.
+
+char :
+..
+XX
+XX
+..
+XX
+XX
+..
+
+char ?
+.XXXX.
+XX..XX
+....XX
+...XX.
+..XX..
+......
+..XX..
+
+char -
+.....
+.....
+.....
+XXXXX
+.....
+.....
+.....
+
+char +
+......
+..XX..
+..XX..
+XXXXXX
+..XX..
+..XX..
+......
+
+char '
+XX
+XX
+X.
+..
+..
+..
+..
+
+char *
+.......
+.XX.XX.
+XXXXXXX
+XXXXXXX
+.XXXXX.
+..XXX..
+...X...
