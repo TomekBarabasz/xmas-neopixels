@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <tuple>
+#include <new>
 #include "freertos/FreeRTOS.h"
 #include <esp_log.h>
 #include <neopixel.h>
