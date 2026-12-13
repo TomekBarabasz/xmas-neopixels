@@ -43,7 +43,8 @@ protected:
     LedStrip* strip {nullptr};
     Grid2D* grid {nullptr};
     RGB* lut {nullptr};         // 256 colours
-    double time {0};
+    double time {0};            // animation time [s], scaled by speed
+    float dt {0};               // real time since the previous frame [s]
     uint32_t last_ms {0};
     uint16_t speed {500};
     float gain {1.0f};          // brightness

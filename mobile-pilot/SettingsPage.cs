@@ -49,12 +49,27 @@ public class SettingsPage : ContentPage
     private void BuildParamControls()
     {
         _paramsLayout.Children.Clear();
-        foreach (var p in _animation.Params)
+        // text first : it is what one changes most often
+        foreach (var p in _animation.Params.Where(p => p.IsText))
+            _paramsLayout.Children.Add(MakeControl(p));
+        foreach (var p in _animation.Params.Where(p => !p.IsText))
             _paramsLayout.Children.Add(MakeControl(p));
     }
 
     private View MakeControl(ParamDef p)
     {
+        if (p.IsText)
+        {
+            var entry = new Entry { Text = p.Text, MaxLength = ParamDef.MaxTextLength, ReturnType = ReturnType.Send, FontSize = 18 };
+            entry.TextChanged += (_, e) => p.Text = e.NewTextValue ?? "";
+            entry.Completed += async (_, _) => await ApplyAsync();
+            return new VerticalStackLayout
+            {
+                Spacing = 2,
+                Children = { new Label { Text = p.Name, FontSize = 16 }, entry }
+            };
+        }
+
         if (p.IsToggle)
         {
             var sw = new Switch { IsToggled = p.Value != 0, HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.Center };

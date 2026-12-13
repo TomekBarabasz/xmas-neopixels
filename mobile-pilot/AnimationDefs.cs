@@ -3,7 +3,8 @@ namespace Xmas_Led_Ctrl;
 /// <summary>One parameter of an animation, in the order it is sent to the controller.</summary>
 public class ParamDef
 {
-    /// <summary>Wire type: 'B' = uint8, 'b' = int8, 'H' = uint16, 'h' = int16 (little endian).</summary>
+    /// <summary>Wire type: 'B' = uint8, 'b' = int8, 'H' = uint16, 'h' = int16 (little endian),
+    /// 'S' = text: length (uint8) followed by ASCII characters.</summary>
     public char Type { get; }
     public string Name { get; }
     public int Default { get; }
@@ -14,6 +15,11 @@ public class ParamDef
     /// <summary>When true the parameter is an on/off switch (0 / 1).</summary>
     public bool IsToggle { get; init; }
     public int Value { get; set; }
+    /// <summary>Value of a text parameter (type 'S').</summary>
+    public string Text { get; set; } = "";
+    public string DefaultText { get; } = "";
+    public bool IsText => Type == 'S';
+    public const int MaxTextLength = 200;
 
     public ParamDef(char type, string name, int defaultValue, int min, int max)
     {
@@ -23,6 +29,32 @@ public class ParamDef
         Min = min;
         Max = max;
         Value = defaultValue;
+    }
+
+    /// <summary>Text parameter.</summary>
+    public ParamDef(string name, string defaultText)
+    {
+        Type = 'S';
+        Name = name;
+        DefaultText = defaultText;
+        Text = defaultText;
+    }
+
+    /// <summary>The fonts of the controller are ASCII only: Polish letters lose their marks,
+    /// anything else unknown becomes '?'.</summary>
+    public static byte[] ToWireText(string text)
+    {
+        const string from = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ";
+        const string to   = "acelnoszzACELNOSZZ";
+        var bytes = new List<byte>();
+        foreach (char ch in text)
+        {
+            if (bytes.Count >= MaxTextLength) break;
+            int i = from.IndexOf(ch);
+            char c = i >= 0 ? to[i] : ch;
+            bytes.Add(c >= ' ' && c <= '~' ? (byte)c : (byte)'?');
+        }
+        return bytes.ToArray();
     }
 }
 
@@ -57,6 +89,13 @@ public class AnimationDef
         {
             foreach (var p in Params)
             {
+                if (p.IsText)
+                {
+                    byte[] text = ParamDef.ToWireText(p.Text);
+                    w.Write((byte)text.Length);
+                    w.Write(text);
+                    continue;
+                }
                 int v = Math.Clamp(p.Value, p.Min, p.Max);
                 switch (p.Type)
                 {
@@ -84,19 +123,28 @@ public class AnimationDef
     public void LoadSettings()
     {
         foreach (var p in Params)
-            p.Value = Math.Clamp(Preferences.Default.Get(PrefKey(p), p.Default), p.Min, p.Max);
+        {
+            if (p.IsText) p.Text = Preferences.Default.Get(PrefKey(p), p.DefaultText);
+            else p.Value = Math.Clamp(Preferences.Default.Get(PrefKey(p), p.Default), p.Min, p.Max);
+        }
     }
 
     public void SaveSettings()
     {
         foreach (var p in Params)
-            Preferences.Default.Set(PrefKey(p), p.Value);
+        {
+            if (p.IsText) Preferences.Default.Set(PrefKey(p), p.Text);
+            else Preferences.Default.Set(PrefKey(p), p.Value);
+        }
     }
 
     public void ResetToDefaults()
     {
         foreach (var p in Params)
+        {
             p.Value = p.Default;
+            p.Text = p.DefaultText;
+        }
     }
 
     private string PrefKey(ParamDef p) => $"anim.{Key}.{p.Name}";
@@ -105,7 +153,7 @@ public class AnimationDef
 public static class AnimationCatalog
 {
     // animation ids, see Animation::create in components/neopixels/animations.cpp
-    private const ushort Random = 3, RandomWalk = 12, DigitalRain = 13, Plasma = 15, Lava = 16, Aurora = 17;
+    private const ushort Random = 3, RandomWalk = 12, DigitalRain = 13, Plasma = 15, Lava = 16, Aurora = 17, Scroll = 18;
 
     private static AnimationDef MakeRandom(string key, string title, string bg, string fg, int delayNew, int delayFade, int fade) =>
         new(key, title, Random, bg, fg,
@@ -170,5 +218,26 @@ public static class AnimationCatalog
             Speed(),
             Brightness(),
             Flip()),
+        // the order of parameters must match ScrollAnimation.cpp; the text goes last
+        new("scroll", "text\nscroll", Scroll, "#2C3E50", "#FFFFFF",
+            Speed(),
+            new ParamDef('B', "font", 1, 0, 1) { Choices = new[] { "thin", "bold" } },
+            new ParamDef('B', "letter spacing", 2, 0, 6),
+            new ParamDef('H', "letter height (0 = auto, 200 = 2 lamps per row)", 0, 0, 400),
+            new ParamDef('H', "letter width [%]", 100, 30, 150),
+            new ParamDef('B', "wave height", 3, 0, 10),
+            new ParamDef('B', "wave length", 24, 4, 60),
+            new ParamDef('H', "wave speed", 100, 0, 400),
+            new ParamDef('B', "colors", 0, 0, 4) { Choices = new[] { "hue per row", "chrome", "hue along the text", "fire", "xmas" } },
+            new ParamDef('H', "hue min", 0, 0, 360),
+            new ParamDef('H', "hue max", 360, 0, 360),
+            new ParamDef('b', "hue step", 20, -60, 60),
+            new ParamDef('h', "hue speed", 100, -400, 400),
+            new ParamDef('B', "background", 1, 0, 2) { Choices = new[] { "black", "raster bars", "stars" } },
+            new ParamDef('B', "smooth scrolling", 1, 0, 1) { IsToggle = true },
+            new ParamDef('H', "fade [ms]", 60, 0, 300),
+            Brightness(),
+            Flip(),
+            new ParamDef("text", "WESOLYCH SWIAT!  ")),
     };
 }

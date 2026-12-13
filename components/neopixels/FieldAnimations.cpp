@@ -104,6 +104,7 @@ void FieldAnimation::step()
     const uint32_t dt_ms = started ? min(now - last_ms, uint32_t(200)) : 0;
     last_ms = now;
     started = true;
+    dt = dt_ms * 0.001f;
     time += dt_ms * 0.001 * speed / 500.0;
 
     // buffers are swapped on refresh : lamps not belonging to any strip must be cleared too

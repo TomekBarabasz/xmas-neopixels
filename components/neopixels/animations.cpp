@@ -10,6 +10,7 @@
 #include <FireAnimation.hpp>
 #include <ParticlesAnimation.hpp>
 #include <FieldAnimations.hpp>
+#include <ScrollAnimation.hpp>
 #include <esp_log.h>
 
 namespace Neopixel
@@ -680,6 +681,7 @@ Animation* Animation::create(LedStrip*strip,int animation_id, void* data, const 
         case 15: return new PlasmaAnimation(strip, animation_data_size, data, strips, random);
         case 16: return new LavaAnimation(strip, animation_data_size, data, strips, random);
         case 17: return new AuroraAnimation(strip, animation_data_size, data, strips, random);
+        case 18: return new ScrollAnimation(strip, animation_data_size, data, strips, random);
     }
 }
 }

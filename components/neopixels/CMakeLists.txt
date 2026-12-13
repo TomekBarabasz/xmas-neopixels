@@ -13,6 +13,8 @@ idf_component_register(SRCS
     ParticlesAnimation.cpp
     Grid2D.cpp
     FieldAnimations.cpp
+    ScrollAnimation.cpp
+    font_data.cpp
 INCLUDE_DIRS "include"
 #    REQUIRES ...
 )

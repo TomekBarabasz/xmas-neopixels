@@ -337,7 +337,7 @@ class Scroll(Anim):
                  0 = off; too big compared to the time one column takes = smeared text
     """
     DEFAULTS = dict(text='WESOLYCH SWIAT!  ', speed=500, font=1, spacing=2, zoom=0, width=100, wave=3, wave_len=24, wave_speed=100,
-                    color=0, hue_min=0, hue_max=360, hue_inc=20, hue_speed=100, bg=1, smooth=1, fade_ms=60, brightness=100)
+                    color=0, hue_min=0, hue_max=360, hue_inc=20, hue_speed=100, bg=1, smooth=1, fade_ms=60, brightness=100, flip=0)
 
     def setup(self):
         self.font = Font(bold=self.p.font == 1)
