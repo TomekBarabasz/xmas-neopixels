@@ -9,9 +9,9 @@
 #include <animation.hpp>
 #include <collections.hpp>
 #include <random.hpp>
+#include <esp_random.h>
 
 using namespace Neopixel;
-uint32_t esp_random(void);
 
 namespace Neopixel
 {
