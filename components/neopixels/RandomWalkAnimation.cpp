@@ -27,8 +27,7 @@ RandomWalkAnimation::RandomWalkAnimation(LedStrip *strip, int datasize, void *da
     totalPixels   = lines->getTotalPixelsCount();
     ESP_LOGI("rwanim", "delay %d, fade delay %d",delay_ms, fade_delay_ms);
     ESP_LOGI("rwanim", "hue min %d max %d inc %d wrap %d", hue_min, hue_max, hue_inc, hue_wrap);
-    brightness    = new uint8_t[totalPixels];
-    std::fill(brightness,brightness+totalPixels,0);
+    brightness    = std::make_unique<uint8_t[]>(totalPixels);
     current_position = rand->make_random() % totalPixels;
     current_hue = hue_min;
 }
@@ -38,11 +37,6 @@ RandomWalkAnimation::~RandomWalkAnimation()
     {
         release(neighbours);
         neighbours = nullptr;
-    }
-    if (brightness)
-    {
-        delete[] brightness;
-        brightness = nullptr;
     }
 }
 int16_t RandomWalkAnimation::getNextHue(int16_t hue)

@@ -1,5 +1,6 @@
 #pragma once
 #include <tuple>
+#include <memory>
 #include "animation.hpp"
 
 namespace Neopixel
@@ -32,7 +33,7 @@ public:
     uint16_t totalPixels;
 
     int16_t current_hue = {0};
-    uint8_t* brightness = {nullptr};
+    std::unique_ptr<uint8_t[]> brightness;
     uint16_t current_position = 0;
     uint16_t time_to_fade_ms = {0};
 };
