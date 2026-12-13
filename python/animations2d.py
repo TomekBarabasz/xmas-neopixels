@@ -317,8 +317,9 @@ class Scroll(Anim):
     """Amiga style scroller.
        text    : text to scroll (use quotes: -a "scroll,text=WESOLYCH SWIAT!")
        speed   : 500 = 7 columns per second
-       zoom    : height of one font row in lamps * 100 (lamps are dense vertically, so 2 rows
-                 of lamps per font row gives more or less square font pixels on the wall)
+       zoom    : height of one font row in lamps * 100 (200 = 2 lamps per font row);
+                 0 = automatic : the biggest size at which the letters with the wave still fit,
+                 so wave=0 gives letters as tall as the whole wall
        wave    : amplitude of the sine wave in lamps, wave_len : length in columns, wave_speed
        font    : 0 thin 5x7, 1 bold (strokes 2 columns thick, upper case only, '*' = heart)
        spacing : empty columns between letters
@@ -333,7 +334,7 @@ class Scroll(Anim):
                  new colour, it glides to it on every step, independently of the scrolling speed.
                  0 = off; too big compared to the time one column takes = smeared text
     """
-    DEFAULTS = dict(text='WESOLYCH SWIAT!  ', speed=500, font=1, spacing=2, zoom=200, wave=3, wave_len=24, wave_speed=100,
+    DEFAULTS = dict(text='WESOLYCH SWIAT!  ', speed=500, font=1, spacing=2, zoom=0, wave=3, wave_len=24, wave_speed=100,
                     color=0, hue_min=0, hue_max=360, hue_inc=20, hue_speed=100, bg=1, smooth=1, fade_ms=60, brightness=100)
 
     def setup(self):
@@ -385,7 +386,8 @@ class Scroll(Anim):
         self.pos += dt * 7 * p.speed / 500
         ipos = math.floor(self.pos)
         frac = (self.pos - ipos) if p.smooth else 0.0
-        zoom = p.zoom / 100
+        # zoom=0 : as big as possible - the letters plus the wave fill the whole height
+        zoom = p.zoom / 100 if p.zoom > 0 else max(1.0, (g.rows - 2 * abs(p.wave)) / self.font.h)
         tgt = self.tgt
         out = self.out
         fh = self.font.h
