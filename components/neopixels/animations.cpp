@@ -9,6 +9,7 @@
 #include <DigitalRainAnimation.hpp>
 #include <FireAnimation.hpp>
 #include <ParticlesAnimation.hpp>
+#include <FieldAnimations.hpp>
 #include <esp_log.h>
 
 namespace Neopixel
@@ -676,6 +677,9 @@ Animation* Animation::create(LedStrip*strip,int animation_id, void* data, const 
         case 12: return new RandomWalkAnimation(strip, animation_data_size, data, strips, random);
         case 13: return new DigitalRainAnimation(strip, animation_data_size, data, strips, random);
         case 14: return new ParticleAnimation(strip, animation_data_size, data, strips, random);
+        case 15: return new PlasmaAnimation(strip, animation_data_size, data, strips, random);
+        case 16: return new LavaAnimation(strip, animation_data_size, data, strips, random);
+        case 17: return new AuroraAnimation(strip, animation_data_size, data, strips, random);
     }
 }
 }

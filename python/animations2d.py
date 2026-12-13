@@ -9,7 +9,7 @@ Design rules (the wall is only ~16 x 28 lamps and they are not perfectly aligned
 
 All parameters are integers (like in the esp32 protocol) and all have defaults, so
     python workbench.py config.json -a plasma
-just works. Percent-like parameters use 100 == 1.0.
+just works. Percent-like parameters use 100 == 1.0, except speed : 500 == normal speed.
 """
 import math, random
 from pathlib import Path
@@ -76,14 +76,14 @@ class Grid:
         row : 0..rows-1 (float, shorter strips are stretched to the full height), 0 = top
         X,Y : centred physical coordinates, unit = distance between lamps in a column
     """
-    def __init__(self, cfg):
+    def __init__(self, cfg, flip=False):
         strips = cfg.strips
         self.n = totalPixels(strips)
         self.cols = len(strips)
         self.rows = longestStrip(strips)
         self.aspect = (cfg.pixel_size + cfg.pixel_spacing_h) / (cfg.pixel_size + cfg.pixel_spacing_v)
         self.columns = stripIndices(strips)             # led indices, top -> bottom (as drawn by the workbench)
-        if getattr(cfg, 'flip_y', False):
+        if bool(getattr(cfg, 'flip_y', False)) != bool(flip):
             self.columns = [list(reversed(c)) for c in self.columns]
         self.hw = (self.cols - 1) / 2 * self.aspect     # half width / half height in physical units
         self.hh = (self.rows - 1) / 2
@@ -138,7 +138,7 @@ class Anim:
 
     def __init__(self, params, cfg):
         self.p = with_defaults(params, self.DEFAULTS)
-        self.g = Grid(cfg)
+        self.g = Grid(cfg, getattr(self.p, 'flip', 0))     # flip=1 : upside down
         self.t = 0.0
         self.bri = getattr(self.p, 'brightness', 100) / 100
         self.setup()
@@ -165,11 +165,11 @@ PALETTES = [
 class Plasma(Anim):
     """Classic sum-of-sines plasma. Only very low spatial frequencies are used so the
     structures are bigger than the gaps between columns."""
-    DEFAULTS = dict(speed=100, scale=100, palette=0, color_speed=100, brightness=100)
+    DEFAULTS = dict(speed=500, scale=100, palette=0, color_speed=100, brightness=100, flip=0)
 
     def step(self, dt):
         p = self.p
-        self.t += dt * p.speed / 100
+        self.t += dt * p.speed / 500
         t = self.t
         k = 0.15 * p.scale / 100
         lut = PALETTES[p.palette % len(PALETTES)]
@@ -197,7 +197,7 @@ class Lava(Anim):
     """Lava lamp : metaballs slowly rising and sinking, merging with each other and with
     the pool at the bottom / top. Field value goes through a soft threshold so blobs
     have a glowing rim instead of a hard edge."""
-    DEFAULTS = dict(speed=100, n_blobs=6, size=100, palette=0, brightness=100)
+    DEFAULTS = dict(speed=500, n_blobs=6, size=100, palette=0, brightness=100, flip=0)
     COLORS = [
         # background,  rim,          body,          core
         ((25, 0, 30), (200, 10, 0), (255, 90, 0), (255, 200, 40)),    # 0 classic
@@ -220,7 +220,7 @@ class Lava(Anim):
         self.lut = make_lut([(0, bg), (.42, bg), (.52, rim), (.68, body), (1, core)])
 
     def step(self, dt):
-        self.t += dt * self.p.speed / 100
+        self.t += dt * self.p.speed / 500
         t, g = self.t, self.g
         balls = []
         for b in self.blobs:
@@ -250,13 +250,13 @@ class Lava(Anim):
 class Aurora(Anim):
     """Northern lights. Made for vertical strips : every column is one ray of the
     curtain - bright lower edge, long tail fading upwards, green -> violet."""
-    DEFAULTS = dict(speed=100, brightness=100)
+    DEFAULTS = dict(speed=500, brightness=100, flip=0)
 
     def setup(self):
         self.lut = make_lut([(0, (40, 255, 90)), (.25, (0, 230, 120)), (.55, (0, 120, 200)), (.8, (110, 20, 200)), (1, (150, 0, 120))])
 
     def step(self, dt):
-        self.t += dt * self.p.speed / 100
+        self.t += dt * self.p.speed / 500
         t, g = self.t, self.g
         sin = math.sin
         px = g.black()
@@ -316,7 +316,7 @@ class Font:
 class Scroll(Anim):
     """Amiga style scroller.
        text    : text to scroll (use quotes: -a "scroll,text=WESOLYCH SWIAT!")
-       speed   : columns per second * 10
+       speed   : 500 = 7 columns per second
        zoom    : height of one font row in lamps * 100 (lamps are dense vertically, so 2 rows
                  of lamps per font row gives more or less square font pixels on the wall)
        wave    : amplitude of the sine wave in lamps, wave_len : length in columns, wave_speed
@@ -330,7 +330,7 @@ class Scroll(Anim):
        bg      : 0 black, 1 dim raster bars, 2 star field
        smooth  : 1 = cross-fade between columns while scrolling (smoother but softer)
     """
-    DEFAULTS = dict(text='WESOLYCH SWIAT!  ', speed=70, font=1, spacing=2, zoom=200, wave=3, wave_len=24, wave_speed=100,
+    DEFAULTS = dict(text='WESOLYCH SWIAT!  ', speed=500, font=1, spacing=2, zoom=200, wave=3, wave_len=24, wave_speed=100,
                     color=0, hue_min=0, hue_max=360, hue_inc=20, hue_speed=100, bg=1, smooth=1, brightness=100)
 
     def setup(self):
@@ -377,7 +377,7 @@ class Scroll(Anim):
         p, g = self.p, self.g
         self.t += dt
         t = self.t
-        self.pos += dt * p.speed / 10
+        self.pos += dt * 7 * p.speed / 500
         ipos = math.floor(self.pos)
         frac = (self.pos - ipos) if p.smooth else 0.0
         zoom = p.zoom / 100
@@ -502,7 +502,7 @@ class Face(Anim):
     coded in colour (red = angry, red hearts, blue tear, pink cheeks ...).
        expr : 0 = play all expressions in a loop, 1.. = only one (see EXPRESSIONS)
     """
-    DEFAULTS = dict(expr=0, speed=100, brightness=70)
+    DEFAULTS = dict(expr=0, speed=500, brightness=70)
     TWEEN = 0.45
 
     def setup(self):
@@ -537,7 +537,7 @@ class Face(Anim):
         return s
 
     def step(self, dt):
-        dt *= self.p.speed / 100
+        dt *= self.p.speed / 500
         self.t += dt
         s = self.state(dt)
         sqrt = math.sqrt
@@ -661,7 +661,7 @@ class Face(Anim):
 class Snow(Anim):
     """Snow flakes falling along the strips (sometimes drifting to the next one) and
     piling up at the bottom. When the drift is high enough it melts away."""
-    DEFAULTS = dict(speed=100, n_flakes=22, max_pile=9, brightness=100)
+    DEFAULTS = dict(speed=500, n_flakes=22, max_pile=9, brightness=100)
 
     def setup(self):
         g = self.g
@@ -679,7 +679,7 @@ class Snow(Anim):
 
     def step(self, dt):
         p, g = self.p, self.g
-        dt *= p.speed / 100
+        dt *= p.speed / 500
         self.t += dt
         buf = self.buf
         for q in buf: q[0] = q[1] = q[2] = 0.0
@@ -728,7 +728,7 @@ class Snow(Anim):
 class Fireworks(Anim):
     """Rockets climb along the strips and explode into slowly falling, fading sparks.
     Point lights + trails need no sharp edges, so it works well on a coarse grid."""
-    DEFAULTS = dict(speed=100, rate=100, sparks=34, brightness=100)
+    DEFAULTS = dict(speed=500, rate=100, sparks=34, brightness=100)
 
     def setup(self):
         self.buf = self.g.fbuf()
@@ -738,7 +738,7 @@ class Fireworks(Anim):
 
     def step(self, dt):
         p, g = self.p, self.g
-        dt = min(dt, 0.05) * p.speed / 100
+        dt = min(dt, 0.05) * p.speed / 500
         self.t += dt
         buf = self.buf
         Grid.fade(buf, dt, 0.02)
@@ -787,7 +787,7 @@ class Fireworks(Anim):
 # --------------------------------------------------------------------------------------
 class Ripples(Anim):
     """Rain drops on a pond : wide soft rings growing from random points."""
-    DEFAULTS = dict(speed=100, rate=100, width=100, brightness=100)
+    DEFAULTS = dict(speed=500, rate=100, width=100, brightness=100)
 
     def setup(self):
         self.drops = []
@@ -796,7 +796,7 @@ class Ripples(Anim):
 
     def step(self, dt):
         p, g = self.p, self.g
-        dt *= p.speed / 100
+        dt *= p.speed / 500
         self.t += dt
         if self.t > self.next and len(self.drops) < 5:
             self.next = self.t + random.uniform(0.5, 1.4) * 100 / max(1, p.rate)
@@ -826,11 +826,11 @@ class Spiral(Anim):
     """Rotating rainbow spiral. arms = number of arms, twist = how much the arms are
     wound up (0 = pinwheel / lighthouse beams, negative = other direction),
     mode 0 = full colour, 1 = colour arms on black, 2 = xmas candy (red / white)."""
-    DEFAULTS = dict(speed=100, arms=2, twist=100, mode=0, brightness=100)
+    DEFAULTS = dict(speed=500, arms=2, twist=100, mode=0, brightness=100)
 
     def step(self, dt):
         p, g = self.p, self.g
-        self.t += dt * p.speed / 100
+        self.t += dt * p.speed / 500
         t = self.t
         # the centre wanders a little
         cx, cy = math.sin(t * 0.23) * g.hw * 0.35, math.cos(t * 0.17) * g.hh * 0.35
@@ -858,7 +858,7 @@ class Spiral(Anim):
 class Tree(Anim):
     """Christmas tree filling the whole wall : big silhouette (3 tiers), blinking
     baubles, a light chain running around and a pulsing star. Snow in the background."""
-    DEFAULTS = dict(speed=100, baubles=14, snow=1, brightness=100)
+    DEFAULTS = dict(speed=500, baubles=14, snow=1, brightness=100)
 
     def setup(self):
         g = self.g
@@ -884,7 +884,7 @@ class Tree(Anim):
 
     def step(self, dt):
         p, g = self.p, self.g
-        dt *= p.speed / 100
+        dt *= p.speed / 500
         self.t += dt
         t = self.t
         buf = self.buf

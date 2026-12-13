@@ -130,7 +130,7 @@ static void execute_CmdStartAnimation(LedStrip *strip,void *data)
     strip->fillPixelsRGB(0,strip->getLength(),{0,0,0});
     if (currentAnimation)
     {
-        xTaskCreatePinnedToCore(Animation::main, "neopixel_animation", 2048, currentAnimation, 5, &animationTask, 1);
+        xTaskCreatePinnedToCore(Animation::main, "neopixel_animation", 4096, currentAnimation, 5, &animationTask, 1);
     }
 }
 static LedStrip* execute_CmdReconfigure(LedStrip *strip,void *data)
