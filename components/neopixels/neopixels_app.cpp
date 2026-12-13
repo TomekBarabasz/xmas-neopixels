@@ -78,6 +78,14 @@ static constexpr Strips strips { 16, {
     }
 };
 
+static const void* startup_command = nullptr;
+static size_t startup_command_size = 0;
+void set_startup_command(const void* command, size_t size)
+{
+    startup_command = command;
+    startup_command_size = size;
+}
+
 esp_event_loop_handle_t create_event_loop()
 {
     esp_event_loop_args_t loop_args = {
@@ -197,6 +205,11 @@ static void start_default_animation(esp_event_loop_handle_t loop_handle)
     encode<int8_t>(p,1);
     encode<uint8_t>(p,1);
     encode<uint8_t>(p,230);
+    if (startup_command != nullptr) {
+        ESP_LOGI(TAG, "neopixel_main : starting the stored animation, %d bytes", (int)startup_command_size);
+        ESP_ERROR_CHECK(esp_event_post_to(loop_handle, NEOPIXEL_EVENTS, 0, startup_command, startup_command_size, portMAX_DELAY));
+        return;
+    }
     ESP_LOGI(TAG, "neopixel_main : starting default animation, params ptr %p", default_animation_params);
     ESP_ERROR_CHECK(esp_event_post_to(loop_handle, NEOPIXEL_EVENTS, 0, default_animation_params, sizeof(default_animation_params), portMAX_DELAY));
 }

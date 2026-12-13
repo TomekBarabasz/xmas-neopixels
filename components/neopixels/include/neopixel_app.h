@@ -3,6 +3,9 @@ namespace NeopixelApp
 ESP_EVENT_DECLARE_BASE(NEOPIXEL_EVENTS);
 esp_event_loop_handle_t create_event_loop();
 extern "C" void neopixel_main(void*);
+// A complete command (as received over TCP) executed at startup instead of the built-in animation.
+// The data must stay valid; call it before neopixel_main starts.
+void set_startup_command(const void* command, size_t size);
 enum Commands
 {
     CmdSet,
