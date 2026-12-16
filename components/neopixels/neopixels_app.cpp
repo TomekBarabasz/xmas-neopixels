@@ -92,7 +92,7 @@ esp_event_loop_handle_t create_event_loop()
         .queue_size = 4,
         .task_name = "neopixels_event_loop",
         .task_priority = 5, //uxTaskPriorityGet(NULL),
-        .task_stack_size = 2048,
+        .task_stack_size = 4096,
         .task_core_id = 1
     };
 
