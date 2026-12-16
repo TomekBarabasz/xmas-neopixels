@@ -1,0 +1,8 @@
+# Partition table with two application slots for OTA updates (needs 4 MB flash).
+# nvs and phy_init stay where the default single-app table had them.
+# Name,   Type, SubType, Offset,   Size
+nvs,      data, nvs,     0x9000,   0x6000,
+phy_init, data, phy,     0xf000,   0x1000,
+ota_0,    app,  ota_0,   0x10000,  0x1E0000,
+ota_1,    app,  ota_1,   0x1F0000, 0x1E0000,
+otadata,  data, ota,     0x3D0000, 0x2000,

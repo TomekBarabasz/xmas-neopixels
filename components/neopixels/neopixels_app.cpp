@@ -78,13 +78,21 @@ static constexpr Strips strips { 16, {
     }
 };
 
+static const void* startup_command = nullptr;
+static size_t startup_command_size = 0;
+void set_startup_command(const void* command, size_t size)
+{
+    startup_command = command;
+    startup_command_size = size;
+}
+
 esp_event_loop_handle_t create_event_loop()
 {
     esp_event_loop_args_t loop_args = {
         .queue_size = 4,
         .task_name = "neopixels_event_loop",
         .task_priority = 5, //uxTaskPriorityGet(NULL),
-        .task_stack_size = 2048,
+        .task_stack_size = 4096,
         .task_core_id = 1
     };
 
@@ -114,10 +122,8 @@ static void execute_CmdSet(LedStrip *strip, void *data)
     }
 }
 
-static void execute_CmdStartAnimation(LedStrip *strip,void *data)
+static void stopCurrentAnimation()
 {
-    const uint16_t animation_id = decode<uint16_t>(data);
-
     if (animationTask != NULL) {
         vTaskDelete(animationTask);
         animationTask = NULL;
@@ -126,11 +132,23 @@ static void execute_CmdStartAnimation(LedStrip *strip,void *data)
         delete currentAnimation;
         currentAnimation = nullptr;
     }
+}
+static void execute_CmdStopAnimation(LedStrip *strip)
+{
+    stopCurrentAnimation();
+    strip->fillPixelsRGB(0,strip->getLength(),{0,0,0});
+    strip->refresh(true);
+}
+static void execute_CmdStartAnimation(LedStrip *strip,void *data)
+{
+    const uint16_t animation_id = decode<uint16_t>(data);
+
+    stopCurrentAnimation();
     currentAnimation = Animation::create(strip,animation_id, data, &strips,&radomGen);
     strip->fillPixelsRGB(0,strip->getLength(),{0,0,0});
     if (currentAnimation)
     {
-        xTaskCreatePinnedToCore(Animation::main, "neopixel_animation", 2048, currentAnimation, 5, &animationTask, 1);
+        xTaskCreatePinnedToCore(Animation::main, "neopixel_animation", 4096, currentAnimation, 5, &animationTask, 1);
     }
 }
 static LedStrip* execute_CmdReconfigure(LedStrip *strip,void *data)
@@ -187,6 +205,11 @@ static void start_default_animation(esp_event_loop_handle_t loop_handle)
     encode<int8_t>(p,1);
     encode<uint8_t>(p,1);
     encode<uint8_t>(p,230);
+    if (startup_command != nullptr) {
+        ESP_LOGI(TAG, "neopixel_main : starting the stored animation, %d bytes", (int)startup_command_size);
+        ESP_ERROR_CHECK(esp_event_post_to(loop_handle, NEOPIXEL_EVENTS, 0, startup_command, startup_command_size, portMAX_DELAY));
+        return;
+    }
     ESP_LOGI(TAG, "neopixel_main : starting default animation, params ptr %p", default_animation_params);
     ESP_ERROR_CHECK(esp_event_post_to(loop_handle, NEOPIXEL_EVENTS, 0, default_animation_params, sizeof(default_animation_params), portMAX_DELAY));
 }
@@ -214,6 +237,10 @@ static void neopixel_event_handler(void* handler_args, esp_event_base_t base, in
             ESP_LOGI(TAG, "neopixel_event_handler : CmdReconfigure");
             strip = execute_CmdReconfigure(strip,event_data);
             break;
+        case NeopixelApp::CmdStopAnimation:
+            ESP_LOGI(TAG, "neopixel_event_handler : CmdStopAnimation");
+            execute_CmdStopAnimation(strip);
+            break;
         default:
             ESP_LOGE(TAG, "neopixel_event_handler : invalid command id %d", command_id);
     }
@@ -222,12 +249,12 @@ extern "C" void neopixel_main(void* params)
 {
     auto loop_handle = reinterpret_cast<esp_event_loop_handle_t>(params);
 #if 0
-    RMTDriverConfig rmt[] = {{GPIO_NUM_16, RMT_CHANNEL_0, 4}, {GPIO_NUM_17, RMT_CHANNEL_4, 4}};
+    RMTDriverConfig rmt[] = {{GPIO_NUM_16, 4}, {GPIO_NUM_17, 4}};
     LedSegmentConfig segments[] = { {150, SegmentType::WS2811, DriverType::RMT, &rmt[0]},
                                     {150, SegmentType::WS2811, DriverType::RMT, &rmt[1]} };
     LedStripConfig cfg = {1,2,segments};
 #else
-    RMTDriverConfig rmt = {GPIO_NUM_16, RMT_CHANNEL_0, 8};
+    RMTDriverConfig rmt = {GPIO_NUM_16, 8};
     LedSegmentConfig segment {450, SegmentType::WS2811, DriverType::RMT, &rmt};
     LedStripConfig cfg = {1,1,&segment};
 #endif

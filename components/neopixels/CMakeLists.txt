@@ -10,6 +10,10 @@ idf_component_register(SRCS
     DigitalRainAnimation.cpp
     FireAnimation.cpp
     ParticlesAnimation.cpp
+    Grid2D.cpp
+    FieldAnimations.cpp
+    ScrollAnimation.cpp
+    font_data.cpp
 INCLUDE_DIRS "include"
     REQUIRES driver esp_event
 )

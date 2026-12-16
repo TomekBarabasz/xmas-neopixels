@@ -1,6 +1,6 @@
 #include <stdint.h>
 #include <driver/gpio.h>
-#include <driver/rmt.h>
+#include <driver/rmt_tx.h>
 #include <esp_event.h>
 #include <color.hpp>
 #include <led_strip.hpp>
@@ -10,7 +10,8 @@ namespace Neopixel
 struct RMTDriverConfig
 {
     gpio_num_t gpio;
-    rmt_channel_t channel;
+    // number of RMT memory blocks (SOC_RMT_MEM_WORDS_PER_CHANNEL symbols each);
+    // the TX channel itself is allocated automatically by the driver
     int mem_block_num;
 };
 

@@ -13,52 +13,9 @@ using namespace NeopixelDrv;
 
 namespace NeopixelDrv
 {
-static rmt_item32_t ws2811_bits[2];
-static rmt_item32_t ws2812_bits[2];    
-
-static inline void IRAM_ATTR rmt_adapter(const void *src, rmt_item32_t *dest, size_t src_size,
-        size_t wanted_num, size_t *translated_size, size_t *item_num, const rmt_item32_t *bits)
-{
-    if (src == NULL || dest == NULL) {
-        *translated_size = 0;
-        *item_num = 0;
-        return;
-    }
-    size_t size = 0;
-    size_t num = 0;
-    uint8_t *psrc = (uint8_t *)src;
-    rmt_item32_t *pdest = dest;
-    while (size < src_size && num < wanted_num) 
-    {
-        for (int i = 0; i < 8; i++) 
-        {
-            // MSB first
-            if (*psrc & (1 << (7 - i))) {
-                pdest->val =  bits[1].val;
-            } else {
-                pdest->val =  bits[0].val;
-            }
-            num++;
-            pdest++;
-        }
-        size++;
-        psrc++;
-    }
-    *translated_size = size;
-    *item_num = num;
-}
-
-static void IRAM_ATTR rmt_adapter_ws2811(const void *src, rmt_item32_t *dest, size_t src_size,
-        size_t wanted_num, size_t *translated_size, size_t *item_num)
-{
-    rmt_adapter(src,dest,src_size,wanted_num,translated_size,item_num,ws2811_bits);
-}
-
-static void IRAM_ATTR rmt_adapter_ws2812(const void *src, rmt_item32_t *dest, size_t src_size,
-        size_t wanted_num, size_t *translated_size, size_t *item_num)
-{
-    rmt_adapter(src,dest,src_size,wanted_num,translated_size,item_num,ws2812_bits);
-}
+static const char *TAG = "neopixel_drv";
+// 40MHz counter clock (same as legacy driver with clk_div = 2)
+static constexpr uint32_t RMT_RESOLUTION_HZ = 40 * 1000 * 1000;
 
 static const Timing& get_timing(SegmentType type)
 {
@@ -70,65 +27,71 @@ static const Timing& get_timing(SegmentType type)
         case SegmentType::WS2812: return ws2812;
     }
 }
+
 struct RMT : public Driver
 {
-    RMT(gpio_num_t gpio_port, rmt_channel_t channel, int mem_block_num, SegmentType segType) :
-        tx_channel( channel)
+    RMT(gpio_num_t gpio_port, int mem_block_num, SegmentType segType)
     {
-        rmt_config_t config = RMT_DEFAULT_CONFIG_TX(gpio_port, tx_channel);
-        // set counter clock to 40MHz
-        config.clk_div = 2;
-        config.mem_block_num = mem_block_num;
+        rmt_tx_channel_config_t config = {};
+        config.gpio_num = gpio_port;
+        config.clk_src = RMT_CLK_SRC_DEFAULT;
+        config.resolution_hz = RMT_RESOLUTION_HZ;
+        config.mem_block_symbols = mem_block_num * SOC_RMT_MEM_WORDS_PER_CHANNEL;
+        config.trans_queue_depth = 4;
+        ESP_ERROR_CHECK(rmt_new_tx_channel(&config, &tx_channel));
+        ESP_LOGI(TAG, "rmt_new_tx_channel done");
 
-        ESP_ERROR_CHECK(rmt_config(&config));
-        ESP_LOGI("drv","rmt_config done");
-        ESP_ERROR_CHECK(rmt_driver_install(config.channel, 0, 0));
-        ESP_LOGI("drv","rmt_driver_install done");
-        initTiming(segType);
-        ESP_LOGI("drv","initTiming done");
+        initEncoder(segType);
+        ESP_LOGI(TAG, "initEncoder done");
+
+        ESP_ERROR_CHECK(rmt_enable(tx_channel));
+        ESP_LOGI(TAG, "rmt_enable done");
     }
-    void initTiming(SegmentType segType)
+    void initEncoder(SegmentType segType)
     {
-        uint32_t counter_clk_hz = 0;
-        ESP_ERROR_CHECK(rmt_get_counter_clock(tx_channel, &counter_clk_hz));
         const Timing& tm = get_timing(segType);
         // ns -> ticks
-        const float ratio = (float)counter_clk_hz / 1e9;
+        const float ratio = (float)RMT_RESOLUTION_HZ / 1e9f;
         const auto t0h_ticks = (uint16_t)(ratio * tm.T0H_NS);
         const auto t0l_ticks = (uint16_t)(ratio * tm.T0L_NS);
         const auto t1h_ticks = (uint16_t)(ratio * tm.T1H_NS);
         const auto t1l_ticks = (uint16_t)(ratio * tm.T1L_NS);
-        reset_ticks          = (uint16_t)(ratio * tm.RESET_NS);
 
-        rmt_item32_t *bits;
-        switch(segType){
-            default:
-            case SegmentType::WS2811:
-                bits = ws2811_bits;
-                rmt_translator_init(tx_channel, rmt_adapter_ws2811);
-                break;
-            case SegmentType::WS2812:
-                bits = ws2812_bits;
-                rmt_translator_init(tx_channel, rmt_adapter_ws2812);
-                break;
-        }
-        bits[0] = {{{ t0h_ticks, 1, t0l_ticks, 0 }}}; //Logical 0
-        bits[1] = {{{ t1h_ticks, 1, t1l_ticks, 0 }}}; //Logical 1
+        rmt_bytes_encoder_config_t enc_cfg = {};
+        enc_cfg.bit0.level0 = 1;
+        enc_cfg.bit0.duration0 = t0h_ticks;
+        enc_cfg.bit0.level1 = 0;
+        enc_cfg.bit0.duration1 = t0l_ticks;
+        enc_cfg.bit1.level0 = 1;
+        enc_cfg.bit1.duration0 = t1h_ticks;
+        enc_cfg.bit1.level1 = 0;
+        enc_cfg.bit1.duration1 = t1l_ticks;
+        enc_cfg.flags.msb_first = 1;
+        ESP_ERROR_CHECK(rmt_new_bytes_encoder(&enc_cfg, &encoder));
     }
     void write(int size, Neopixel::RGB* data, bool wait) override
     {
-        ESP_ERROR_CHECK(rmt_write_sample(tx_channel, (uint8_t*)data, size * 3, wait));
+        rmt_transmit_config_t tx_cfg = {};
+        tx_cfg.loop_count = 0;
+        ESP_ERROR_CHECK(rmt_transmit(tx_channel, encoder, data, size * 3, &tx_cfg));
+        if (wait) {
+            ESP_ERROR_CHECK(rmt_tx_wait_all_done(tx_channel, -1));
+        }
     }
     bool wait(uint32_t timeout_ms) override
     {
-        return rmt_wait_tx_done(tx_channel, pdMS_TO_TICKS(timeout_ms)) == ESP_OK;
+        return rmt_tx_wait_all_done(tx_channel, (int)timeout_ms) == ESP_OK;
     }
     void unload() override
     {
-        ESP_ERROR_CHECK(rmt_driver_uninstall(tx_channel));
+        ESP_ERROR_CHECK(rmt_disable(tx_channel));
+        ESP_ERROR_CHECK(rmt_del_channel(tx_channel));
+        ESP_ERROR_CHECK(rmt_del_encoder(encoder));
+        tx_channel = nullptr;
+        encoder = nullptr;
     }
-    const rmt_channel_t tx_channel;
-    uint16_t reset_ticks;
+    rmt_channel_handle_t tx_channel = nullptr;
+    rmt_encoder_handle_t encoder = nullptr;
 };
 }
 
@@ -242,7 +205,7 @@ static NeopixelDrv::Driver* create_driver(const LedSegmentConfig& cfg, uint8_t*&
         case DriverType::RMT: 
         {
             const auto & rmt_cfg = *reinterpret_cast<RMTDriverConfig*>(cfg.driver_config);
-            auto * drv = new (raw_mem) NeopixelDrv::RMT(rmt_cfg.gpio, rmt_cfg.channel, rmt_cfg.mem_block_num, cfg.strip);
+            auto * drv = new (raw_mem) NeopixelDrv::RMT(rmt_cfg.gpio, rmt_cfg.mem_block_num, cfg.strip);
             raw_mem += sizeof(NeopixelDrv::RMT);
             return drv;
         }

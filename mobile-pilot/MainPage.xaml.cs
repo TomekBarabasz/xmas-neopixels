@@ -5,24 +5,48 @@ namespace Xmas_Led_Ctrl
     public partial class MainPage : ContentPage
     {
         private readonly TcpClientService _tcpClient;
-        // Define byte streams for each button (these can be customized later)
-        private readonly Dictionary<int, byte[]> _buttonCommands = new()
-        {
-            { 1, new byte[] { 0x01, 0x03, 0x00, 0x05, 0x00, 0x90, 0x01, 0x14, 0x00, 0xdc } },  // rand-slow
-            { 2, new byte[] { 0x01, 0x03, 0x00, 0x05, 0x00, 0x28, 0x00, 0x14, 0x00, 0xc8 } },  // rand-fast
-            { 3, new byte[] { 0x01, 0x0c, 0x00, 0x0b, 0x00, 0x19, 0x00, 0x96, 0x00, 0x00, 0x00, 0x68, 0x01, 0x01, 0x00, 0xe6 } },  // rwalk-fast
-            { 4, new byte[] { 0x01, 0x0c, 0x00, 0x0b, 0x00, 0x19, 0x00, 0x64, 0x00, 0x00, 0x00, 0x68, 0x01, 0x01, 0x00, 0xc8 } },  // rwalk-slow
-            { 5, new byte[] { 0x01, 0x0c, 0x00, 0x0b, 0x00, 0x32, 0x00, 0x96, 0x00, 0xf0, 0x00, 0x68, 0x01, 0x01, 0x00, 0xeb } },  // rwark-blue-slow
-            { 6, new byte[] { 0x01, 0x0d, 0x00, 0x0d, 0x00, 0x50, 0x00, 0x78, 0x00, 0x78, 0x00, 0x00, 0x00, 0x64, 0x00, 0x01, 0x0a, 0x19 } },  // drain
-            { 7, new byte[] { 0x01, 0x0d, 0x00, 0x0d, 0x00, 0x96, 0x00, 0x00, 0x00, 0x68, 0x01, 0x00, 0x02, 0x64, 0x00, 0x01, 0x0a, 0x19 } },  // drain-rnd
-            { 8, new byte[] { 0x01, 0x0d, 0x00, 0x0d, 0x00, 0x96, 0x00, 0xf0, 0x00, 0x68, 0x01, 0x01, 0x00, 0x64, 0x00, 0x01, 0x0a, 0x14 } }   // drain-blue
-        };
+        private readonly List<AnimationDef> _animations = AnimationCatalog.Create();
+        private readonly Dictionary<Button, AnimationDef> _tiles = new();
+
+        // holding a tile this long opens its settings instead of starting the animation
+        private const int LongPressMs = 3000;
+        private const double TileHeight = 120;
+        private CancellationTokenSource? _pressCts;
+        private bool _longPressHandled;
 
         public MainPage(TcpClientService tcpClient)
         {
             InitializeComponent();
             _tcpClient = tcpClient;
             _tcpClient.ConnectionStateChanged += OnConnectionStateChanged;
+            BuildTiles();
+        }
+
+        private void BuildTiles()
+        {
+            for (int i = 0; i < _animations.Count; i++)
+            {
+                var animation = _animations[i];
+                animation.LoadSettings();
+
+                if (i % 2 == 0)
+                    TilesGrid.RowDefinitions.Add(new RowDefinition(new GridLength(TileHeight)));
+
+                var tile = new Button
+                {
+                    Text = animation.Title,
+                    BackgroundColor = animation.Background,
+                    TextColor = animation.TextColor,
+                    LineBreakMode = LineBreakMode.WordWrap,
+                    FontSize = 20,
+                    FontAttributes = FontAttributes.Bold
+                };
+                tile.Pressed += OnTilePressed;
+                tile.Released += OnTileReleased;
+                tile.Clicked += OnTileClicked;
+                _tiles[tile] = animation;
+                TilesGrid.Add(tile, i % 2, i / 2);
+            }
         }
 
         private void OnConnectionStateChanged(object? sender, bool isConnected)
@@ -84,7 +108,56 @@ namespace Xmas_Led_Ctrl
             }
         }
 
-        private async Task SendButtonCommand(int buttonNumber)
+        private async void OnTilePressed(object? sender, EventArgs e)
+        {
+            if (sender is not Button tile || !_tiles.TryGetValue(tile, out var animation))
+                return;
+
+            _longPressHandled = false;
+            _pressCts?.Cancel();
+            var cts = new CancellationTokenSource();
+            _pressCts = cts;
+            try
+            {
+                await Task.Delay(LongPressMs, cts.Token);
+            }
+            catch (TaskCanceledException)
+            {
+                return;     // released earlier : a normal tap, handled in OnTileClicked
+            }
+            if (cts.IsCancellationRequested)
+                return;
+
+            _longPressHandled = true;
+            try
+            {
+                HapticFeedback.Default.Perform(HapticFeedbackType.LongPress);
+            }
+            catch (Exception)
+            {
+                // no vibration (not supported or no permission) - not important
+            }
+            await Navigation.PushAsync(new SettingsPage(animation, _tcpClient));
+        }
+
+        private void OnTileReleased(object? sender, EventArgs e)
+        {
+            _pressCts?.Cancel();
+        }
+
+        private async void OnTileClicked(object? sender, EventArgs e)
+        {
+            if (_longPressHandled)
+            {
+                // this click ends a long press that has already opened the settings
+                _longPressHandled = false;
+                return;
+            }
+            if (sender is Button tile && _tiles.TryGetValue(tile, out var animation))
+                await SendAnimation(animation);
+        }
+
+        private async Task SendAnimation(AnimationDef animation)
         {
             if (!_tcpClient.IsConnected)
             {
@@ -92,23 +165,11 @@ namespace Xmas_Led_Ctrl
                 return;
             }
 
-            if (_buttonCommands.TryGetValue(buttonNumber, out byte[]? command))
+            bool success = await _tcpClient.SendDataAsync(animation.BuildCommand());
+            if (!success)
             {
-                bool success = await _tcpClient.SendDataAsync(command);
-                if (!success)
-                {
-                    await DisplayAlert("Error", "Failed to send command", "OK");
-                }
+                await DisplayAlert("Error", "Failed to send command", "OK");
             }
         }
-
-        private async void OnButton1Clicked(object sender, EventArgs e) => await SendButtonCommand(1);
-        private async void OnButton2Clicked(object sender, EventArgs e) => await SendButtonCommand(2);
-        private async void OnButton3Clicked(object sender, EventArgs e) => await SendButtonCommand(3);
-        private async void OnButton4Clicked(object sender, EventArgs e) => await SendButtonCommand(4);
-        private async void OnButton5Clicked(object sender, EventArgs e) => await SendButtonCommand(5);
-        private async void OnButton6Clicked(object sender, EventArgs e) => await SendButtonCommand(6);
-        private async void OnButton7Clicked(object sender, EventArgs e) => await SendButtonCommand(7);
-        private async void OnButton8Clicked(object sender, EventArgs e) => await SendButtonCommand(8);
     }
 }

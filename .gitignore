@@ -1,4 +1,8 @@
 build/*
+*/bin/*
+*/Debug/*
+*/obj/*
+*/.vs/*
 components/neopixels/test/build/*
 notatki.txt
 sdkconfig

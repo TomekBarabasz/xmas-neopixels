@@ -15,6 +15,7 @@
 #include "lwip/sys.h"
 #include <lwip/netdb.h>
 #include <neopixel_app.h>
+#include "animation_store.h"
 
 #define PORT                        1234
 #define KEEPALIVE_IDLE              30
@@ -101,6 +102,8 @@ static void handle_incomming_data(int sock, esp_event_loop_handle_t loop_handle)
         } else 
         {
             ESP_ERROR_CHECK(esp_event_post_to(loop_handle, NeopixelApp::NEOPIXEL_EVENTS, 0, rx_buffer, nbytes, portMAX_DELAY));
+            // remembered and started again after a restart
+            AnimationStore::save(rx_buffer, nbytes);
         }
     } while(nbytes > 0);
 }
@@ -157,9 +160,13 @@ static void tcp_server_task_main(esp_event_loop_handle_t event_loop)
     close(listen_sock);
     vTaskDelete(NULL);
 }
+extern "C" void ota_server_task(void* params);
+
 extern "C" void tcp_server_task(void* params)
 {
     ESP_ERROR_CHECK(example_connect());
     auto loop_handle = reinterpret_cast<esp_event_loop_handle_t>(params); 
+    // firmware updates over wifi, see ota_server.cpp
+    xTaskCreate(ota_server_task, "ota_server", 6144, params, 5, NULL);
     tcp_server_task_main(loop_handle);
 }

@@ -20,3 +20,13 @@ rwalk-red 12 H:50 H:100 H:0 H:120 B:1 B:0 B:235
 drain 13 H:80 H:120 H:120 B:0 B:0 H:100 B:1 B:10 B:25
 drain-rnd 13 H:150 H:0 H:360 B:0 B:2 H:100 B:1 B:10 B:25
 drain-blue 13 H:150 H:240 H:360 B:1 B:0 H:100 B:1 B:10 B:20
+
+#field animations (speed 500 = normal, every parameter is optional)
+#plasma H:speed H:scale B:palette(0 rainbow,1 lava,2 ocean,3 xmas,4 purple) H:color_speed B:brightness B:flip
+plasma 15 H:500 H:100 B:0 H:100 B:100 B:0
+plasma-xmas 15 H:500 H:100 B:3 H:100 B:100 B:0
+#lava H:speed B:n_blobs H:size B:palette(0 classic,1 blue,2 pink,3 xmas) B:brightness B:flip
+lava 16 H:500 B:6 H:100 B:0 B:100 B:0
+lava-blue 16 H:500 B:6 H:100 B:1 B:100 B:0
+#aurora H:speed B:brightness B:flip
+aurora 17 H:500 B:100 B:0

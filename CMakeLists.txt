@@ -10,6 +10,7 @@ set(COMPONENTS
     esp_common esp_hw_support esp_rom esp_system 
     esptool_py hal log main micro-ecc newlib partition_table soc spi_flash xtensa
     protocol_examples_common
+    app_update
     neopixels
 )
 set(EXTRA_COMPONENT_DIRS $ENV{IDF_PATH}/examples/common_components/protocol_examples_common)
