@@ -4,6 +4,4 @@ build/*
 */obj/*
 */.vs/*
 components/neopixels/test/build/*
-notatki.txt
-sdkconfig
 sdkconfig.old
