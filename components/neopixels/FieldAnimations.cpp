@@ -107,10 +107,13 @@ void FieldAnimation::step()
     dt = dt_ms * 0.001f;
     time += dt_ms * 0.001 * speed / 500.0;
 
-    // buffers are swapped on refresh : lamps not belonging to any strip must be cleared too
+    // lamps not belonging to any strip must be cleared too
     strip->fillPixelsRGB(0, strip->getLength(), {0,0,0});
     render(time);
-    strip->refresh();
+    // Sending a frame to 450 WS2811 lamps takes ~27 ms. The frame must be completely sent before
+    // the buffer is modified again (the driver reads it while sending) and the line needs a pause
+    // before the next frame, otherwise the lamps latch garbage and flash.
+    strip->refresh(true);
 }
 
 // ------------------------------------------------------------------------------------

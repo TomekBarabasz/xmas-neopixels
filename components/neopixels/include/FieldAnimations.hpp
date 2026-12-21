@@ -26,7 +26,7 @@ struct ColorStop
 class FieldAnimation : public Animation
 {
 public:
-    static constexpr uint16_t FRAME_DELAY_MS = 20;
+    static constexpr uint16_t FRAME_DELAY_MS = 10;   // on top of the time needed to send a frame
     ~FieldAnimation();
     void step() override;
     uint16_t get_delay_ms() override { return FRAME_DELAY_MS; }
