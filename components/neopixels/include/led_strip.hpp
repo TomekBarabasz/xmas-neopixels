@@ -18,6 +18,8 @@ struct LedStrip
     virtual void copyFrontToBack() = 0;
     virtual bool waitReady(uint32_t timeout_ms) = 0;
     virtual void release() = 0;
+    // limit of the current drawn by the lamps, brighter frames are dimmed; 0 = no limit
+    virtual void setMaxCurrent(uint32_t /*max_mA*/) {}
 protected:
     virtual ~LedStrip(){}
 };

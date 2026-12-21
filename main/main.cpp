@@ -40,6 +40,10 @@ extern "C" void app_main(void)
     }
     ESP_ERROR_CHECK(err);
     restore_startup_animation();
+    uint16_t max_mA;
+    if (AnimationStore::load_max_current(&max_mA)) {
+        NeopixelApp::set_max_current(max_mA);
+    }
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     auto loop_handle = NeopixelApp::create_event_loop();

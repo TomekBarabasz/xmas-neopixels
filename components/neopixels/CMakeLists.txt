@@ -14,6 +14,7 @@ idf_component_register(SRCS
     FieldAnimations.cpp
     ScrollAnimation.cpp
     font_data.cpp
+    power_limit.cpp
 INCLUDE_DIRS "include"
     REQUIRES driver esp_event
 )

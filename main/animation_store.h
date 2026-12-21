@@ -14,4 +14,11 @@ bool is_start_command(const uint8_t* data, size_t size);
 void save(const uint8_t* data, size_t size);
 // returns the size of the stored command, 0 when there is none
 size_t load(uint8_t* data, size_t capacity);
+
+// "set max current" command : cmd=4 (B) | max current in mA (H)
+bool is_max_current_command(const uint8_t* data, size_t size);
+// stores the limit when data is such a command
+void save_max_current(const uint8_t* data, size_t size);
+// false when no limit was stored
+bool load_max_current(uint16_t* max_mA);
 }

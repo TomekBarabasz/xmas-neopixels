@@ -86,6 +86,15 @@ void set_startup_command(const void* command, size_t size)
     startup_command_size = size;
 }
 
+static uint32_t max_current_mA = DEFAULT_MAX_CURRENT_MA;
+void set_max_current(uint32_t max_mA)
+{
+    // a very low limit would switch the lamps off completely
+    if (max_mA > 0 && max_mA < MIN_MAX_CURRENT_MA) max_mA = MIN_MAX_CURRENT_MA;
+    max_current_mA = max_mA;
+    if (strip) strip->setMaxCurrent(max_mA);
+}
+
 esp_event_loop_handle_t create_event_loop()
 {
     esp_event_loop_args_t loop_args = {
@@ -241,6 +250,13 @@ static void neopixel_event_handler(void* handler_args, esp_event_base_t base, in
             ESP_LOGI(TAG, "neopixel_event_handler : CmdStopAnimation");
             execute_CmdStopAnimation(strip);
             break;
+        case NeopixelApp::CmdSetMaxCurrent:
+        {
+            const auto max_mA = decode<uint16_t>(event_data);
+            ESP_LOGI(TAG, "neopixel_event_handler : CmdSetMaxCurrent %d mA", max_mA);
+            set_max_current(max_mA);
+            break;
+        }
         default:
             ESP_LOGE(TAG, "neopixel_event_handler : invalid command id %d", command_id);
     }
@@ -259,6 +275,7 @@ extern "C" void neopixel_main(void* params)
     LedStripConfig cfg = {1,1,&segment};
 #endif
     strip = LedStrip::create(cfg);
+    strip->setMaxCurrent(max_current_mA);
     ESP_ERROR_CHECK(esp_event_handler_instance_register_with(loop_handle, NEOPIXEL_EVENTS, ESP_EVENT_ANY_ID, neopixel_event_handler, NULL, NULL));
 
     start_default_animation(loop_handle);

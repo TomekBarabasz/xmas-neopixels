@@ -7,6 +7,7 @@
 #include <neopixel.h>
 #include <neopixel_drv.h>
 #include <math_utils.hpp>
+#include <power_limit.hpp>
 
 using namespace Neopixel;
 using namespace NeopixelDrv;
@@ -110,7 +111,10 @@ struct LedStripImpl : public LedStrip
         _nSegments(nSegments), _totSize(totSize), _segments(segments), 
         _front(front), _back(back),
         _rawMem(rawMem)
-    {}
+    {
+        _tx = new RGB[totSize];
+    }
+    void setMaxCurrent(uint32_t max_mA) override { _maxCurrent = max_mA; }
     int getLength() const override { return _totSize; } 
     RGB* getBuffer() override { return _back; }
     void setPixelsRGB(int first, int count, const RGB* rgb) override
@@ -136,6 +140,13 @@ struct LedStripImpl : public LedStrip
         RGB *data = _back;
         _back = _front;
         _front = data;
+        if (_maxCurrent > 0)
+        {
+            // the dimmed copy is sent; the previous frame must be out before it is overwritten
+            waitReady(1000);
+            PowerLimit::apply(data, _tx, _totSize, _maxCurrent);
+            data = _tx;
+        }
         for (int i=0;i<_nSegments;++i)
         {
             auto & s = _segments[i];
@@ -165,12 +176,15 @@ struct LedStripImpl : public LedStrip
             //TODO: remove when in-place driver new will be fixed
             delete reinterpret_cast<NeopixelDrv::RMT*>(_segments[i].driver);
         }
+        delete[] _tx;
         free(_rawMem);
     }
 
     int _nSegments, _totSize;
     const SegmentInfo* _segments;
     RGB *_front, *_back;
+    RGB *_tx = nullptr;             // frame after the current limit, this one is sent
+    uint32_t _maxCurrent = 0;       // mA, 0 = no limit
     void* _rawMem;
 };
 

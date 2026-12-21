@@ -14,6 +14,8 @@ public class ParamDef
     public string[]? Choices { get; init; }
     /// <summary>When true the parameter is an on/off switch (0 / 1).</summary>
     public bool IsToggle { get; init; }
+    /// <summary>The slider snaps to multiples of this value.</summary>
+    public int Step { get; init; } = 1;
     public int Value { get; set; }
     /// <summary>Value of a text parameter (type 'S').</summary>
     public string Text { get; set; } = "";
@@ -70,6 +72,9 @@ public class AnimationDef
     public Color Background { get; }
     public Color TextColor { get; }
     public List<ParamDef> Params { get; }
+    /// <summary>When set the tile sends this command followed by the parameters only
+    /// (a setting of the controller, not an animation).</summary>
+    public byte? RawCommand { get; init; }
 
     public AnimationDef(string key, string title, ushort animationId, string background, string textColor, params ParamDef[] parameters)
     {
@@ -108,6 +113,10 @@ public class AnimationDef
             }
         }
         byte[] prms = body.ToArray();
+        if (RawCommand is byte raw)
+        {
+            return new[] { raw }.Concat(prms).ToArray();
+        }
 
         using var msg = new MemoryStream();
         using (var w = new BinaryWriter(msg, System.Text.Encoding.UTF8, leaveOpen: true))
@@ -153,6 +162,7 @@ public class AnimationDef
 public static class AnimationCatalog
 {
     // animation ids, see Animation::create in components/neopixels/animations.cpp
+    private const byte CmdSetMaxCurrent = 4;
     private const ushort Random = 3, RandomWalk = 12, DigitalRain = 13, Plasma = 15, Lava = 16, Aurora = 17, Scroll = 18;
 
     private static AnimationDef MakeRandom(string key, string title, string bg, string fg, int delayNew, int delayFade, int fade) =>
@@ -239,5 +249,8 @@ public static class AnimationCatalog
             Brightness(),
             Flip(),
             new ParamDef("text", "WESOLYCH SWIAT!  ")),
+        // not an animation : capacity of the power supply, the controller dims brighter frames
+        new("max-current", "power\nlimit", 0, "#636E72", "#FFFFFF",
+            new ParamDef('H', "max current of the lamps [mA] (0 = no limit)", 6000, 0, 30000) { Step = 100 }) { RawCommand = CmdSetMaxCurrent },
     };
 }

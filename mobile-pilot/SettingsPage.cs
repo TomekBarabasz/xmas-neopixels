@@ -106,7 +106,7 @@ public class SettingsPage : ContentPage
         var slider = new Slider { Maximum = p.Max, Minimum = p.Min, Value = p.Value };
         slider.ValueChanged += (_, e) =>
         {
-            p.Value = (int)Math.Round(e.NewValue);
+            p.Value = (int)Math.Round(e.NewValue / p.Step) * p.Step;
             label.Text = $"{p.Name}: {p.Value}";
         };
         // the animation restarts when new parameters arrive, so send only when the finger is lifted

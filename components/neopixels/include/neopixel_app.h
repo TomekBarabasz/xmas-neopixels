@@ -6,12 +6,18 @@ extern "C" void neopixel_main(void*);
 // A complete command (as received over TCP) executed at startup instead of the built-in animation.
 // The data must stay valid; call it before neopixel_main starts.
 void set_startup_command(const void* command, size_t size);
+// Brighter frames are dimmed so the lamps never take more than this; 0 = no limit.
+// Can be called at any time. Changed at runtime with CmdSetMaxCurrent.
+constexpr uint32_t DEFAULT_MAX_CURRENT_MA = 6000;
+constexpr uint32_t MIN_MAX_CURRENT_MA = 1000;
+void set_max_current(uint32_t max_mA);
 enum Commands
 {
     CmdSet,
     CmdStartAnimation,
     CmdReconfigure,
-    CmdStopAnimation    // no arguments : stops the animation and switches all lamps off
+    CmdStopAnimation,   // no arguments : stops the animation and switches all lamps off
+    CmdSetMaxCurrent    // H : capacity of the power supply for the lamps [mA], 0 = no limit
 };
 struct CmdSetArgs
 {

@@ -104,6 +104,7 @@ static void handle_incomming_data(int sock, esp_event_loop_handle_t loop_handle)
             ESP_ERROR_CHECK(esp_event_post_to(loop_handle, NeopixelApp::NEOPIXEL_EVENTS, 0, rx_buffer, nbytes, portMAX_DELAY));
             // remembered and started again after a restart
             AnimationStore::save(rx_buffer, nbytes);
+            AnimationStore::save_max_current(rx_buffer, nbytes);
         }
     } while(nbytes > 0);
 }
