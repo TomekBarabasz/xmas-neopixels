@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.5)
 set(CMAKE_CXX_STANDARD 17)
 set(COMPONENTS
     bootloader bootloader_support 
-    efuse esp32 
+    efuse driver console
     esp_common esp_hw_support esp_rom esp_system 
     esptool_py hal log main micro-ecc newlib partition_table soc spi_flash xtensa
     protocol_examples_common

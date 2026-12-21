@@ -9,9 +9,9 @@
 #include <animation.hpp>
 #include <collections.hpp>
 #include <random.hpp>
+#include <esp_random.h>
 
 using namespace Neopixel;
-uint32_t esp_random(void);
 
 namespace Neopixel
 {
@@ -92,7 +92,7 @@ esp_event_loop_handle_t create_event_loop()
         .queue_size = 4,
         .task_name = "neopixels_event_loop",
         .task_priority = 5, //uxTaskPriorityGet(NULL),
-        .task_stack_size = 2048,
+        .task_stack_size = 4096,
         .task_core_id = 1
     };
 
@@ -249,12 +249,12 @@ extern "C" void neopixel_main(void* params)
 {
     auto loop_handle = reinterpret_cast<esp_event_loop_handle_t>(params);
 #if 0
-    RMTDriverConfig rmt[] = {{GPIO_NUM_16, RMT_CHANNEL_0, 4}, {GPIO_NUM_17, RMT_CHANNEL_4, 4}};
+    RMTDriverConfig rmt[] = {{GPIO_NUM_16, 4}, {GPIO_NUM_17, 4}};
     LedSegmentConfig segments[] = { {150, SegmentType::WS2811, DriverType::RMT, &rmt[0]},
                                     {150, SegmentType::WS2811, DriverType::RMT, &rmt[1]} };
     LedStripConfig cfg = {1,2,segments};
 #else
-    RMTDriverConfig rmt = {GPIO_NUM_16, RMT_CHANNEL_0, 8};
+    RMTDriverConfig rmt = {GPIO_NUM_16, 8};
     LedSegmentConfig segment {450, SegmentType::WS2811, DriverType::RMT, &rmt};
     LedStripConfig cfg = {1,1,&segment};
 #endif

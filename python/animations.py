@@ -21,7 +21,7 @@ class RandomWalk:
         self.params = params
         self.neighbours = makeNeighboursFromStrips(strips)
         self.hue = 0
-        self.ipos = random.randrange(0,self.totPixels-1)
+        self.ipos = randrange(0,self.totPixels-1)
         self.pixels[self.ipos] = hsv_to_rgb(self.hue,255,255)
         self.brightness[self.ipos] = 255
         
@@ -38,7 +38,7 @@ class RandomWalk:
             ne = self.neighbours[self.ipos]
             prob = [255-self.brightness[i] for i in ne]
             tot_prob = sum(prob)
-            s = random.randrange(0,tot_prob) if tot_prob > 0 else 0
+            s = randrange(0,tot_prob) if tot_prob > 0 else 0
             cumprob = list(accumulate(prob))
             i = bisect_left(cumprob,s)
             #print(f'idx {self.ipos} ne={ne} prob={prob} cumprob={cumprob} i={i} next idx {ne[i]}')
@@ -220,7 +220,7 @@ class GameOfLife:
         num_iters = 0
         while(num_init_cells > 0 and num_iters < 3*self.params.num_init_cells):
             while True:
-                ipos = random.randrange(0,self.totalPixels-1)
+                ipos = randrange(0,self.totalPixels-1)
                 if ipos not in self.neighbours: continue
                 Ne = self.neighbours[ipos]
                 break
