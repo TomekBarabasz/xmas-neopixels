@@ -347,6 +347,110 @@ class Blobs(Anim):
         return px
 
 # --------------------------------------------------------------------------------------
+# game of life
+# --------------------------------------------------------------------------------------
+class Life(Anim):
+    """Game of life that never ends. The classic rule (B3/S23) burns out to a few still
+    lifes covering ~4 % of the wall, so two things are changed :
+      * a cell also survives with 4 neighbours (B3/S234) - this alone fills about half of
+        the wall, but freezes into a maze
+      * cells die of old age - the holes they leave are grown over again, which keeps the
+        whole thing moving for ever with 1/3 .. 1/2 of the lamps lit
+    A cell changes its colour from hue_min (newborn) to hue_max and gets darker as it ages.
+    rule     : 0 = B3/S234, 1 = B3/S1234 (calmer, more maze-like), 2 = classic B3/S23
+               (cannot hold the density : it is kept alive by sowing new cells)
+    max_age  : generations a cell lives, every cell gets 50..100 % of it
+    min_density / max_density [%] : new cells are sown below, fewer cells are born above
+    fade_ms  : lamps ease to their new colour instead of switching
+    wrap     : 1 = the left edge is a neighbour of the right one (same for top / bottom)"""
+    DEFAULTS = dict(speed=500, rule=0, max_age=30, hue_min=60, hue_max=260, min_density=25, max_density=33,
+                    fade_ms=150, wrap=1, brightness=100, flip=0)
+    RULES = (((3,), (2, 3, 4)), ((3,), (1, 2, 3, 4)), ((3,), (2, 3)))
+    GEN_S = 0.25        # seconds per generation at speed 500
+
+    def setup(self):
+        g = self.g
+        self.rnd = random.Random(5)
+        self.W, self.H = g.cols, g.rows
+        self.max_age = max(2, self.p.max_age)
+        self.born, self.survive = self.RULES[self.p.rule % len(self.RULES)]
+        # age[x][y] : 0 = dead, else generations lived + 1; life[x][y] : age at which it dies
+        self.age = [[0] * self.H for _ in range(self.W)]
+        self.life = [[1] * self.H for _ in range(self.W)]
+        self.sow(0.4, any_age=True)
+        # every lamp shows the nearest cell (shorter strips are stretched, see Grid)
+        self.cells = [(idx, c, min(self.H - 1, int(row + 0.5))) for idx, c, row, _, _ in g.pts]
+        self.cur = g.fbuf()
+        self.wait = 0.0
+        self.generation = 0
+
+    def lifespan(self):
+        return self.rnd.randint(max(1, self.max_age // 2), self.max_age)
+
+    def sow(self, p, any_age=False):
+        for x in range(self.W):
+            for y in range(self.H):
+                if self.age[x][y] == 0 and self.rnd.random() < p:
+                    self.life[x][y] = self.lifespan()
+                    self.age[x][y] = self.rnd.randint(1, self.life[x][y]) if any_age else 1
+
+    def density(self):
+        return sum(1 for col in self.age for a in col if a) / (self.W * self.H)
+
+    def next_generation(self):
+        W, H, age, wrap = self.W, self.H, self.age, self.p.wrap
+        # too crowded : only some of the cells that should be born are
+        over = self.density() * 100 - self.p.max_density
+        birth_p = 1.0 if over <= 0 else max(0.2, 1.0 - over * 0.12)
+        new = [[0] * H for _ in range(W)]
+        for x in range(W):
+            for y in range(H):
+                n = 0
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        if dx == 0 and dy == 0: continue
+                        xx, yy = x + dx, y + dy
+                        if wrap: n += age[xx % W][yy % H] > 0
+                        elif 0 <= xx < W and 0 <= yy < H: n += age[xx][yy] > 0
+                a = age[x][y]
+                if a:
+                    a += 1
+                    new[x][y] = a if n in self.survive and a <= self.life[x][y] else 0
+                elif n in self.born and (birth_p >= 1.0 or self.rnd.random() < birth_p):
+                    new[x][y] = 1
+                    self.life[x][y] = self.lifespan()
+        self.age = new
+        self.generation += 1
+        d = self.density() * 100
+        if d < self.p.min_density:
+            self.sow((self.p.min_density - d) / 100 + 0.03)
+
+    def colour(self, x, y):
+        a = self.age[x][y]
+        if not a: return (0.0, 0.0, 0.0)
+        f = min(1.0, (a - 1) / max(1, self.life[x][y] - 1))        # 0 = newborn .. 1 = about to die
+        hue = (self.p.hue_min + (self.p.hue_max - self.p.hue_min) * f) / 360
+        # newborn : bright and a little pale, old : dark and saturated
+        return hsv(hue, 0.55 + 0.45 * min(1.0, f * 4), (1.0 - 0.88 * f) ** 1.5)
+
+    def step(self, dt):
+        self.wait -= dt * self.p.speed / 500
+        steps = 0
+        while self.wait <= 0 and steps < 4:
+            self.wait += self.GEN_S
+            if self.t > 0: self.next_generation()
+            steps += 1
+        if self.wait <= 0: self.wait = self.GEN_S
+        self.t += dt
+        k = 1.0 if self.p.fade_ms <= 0 else 1.0 - math.exp(-dt * 1000 / self.p.fade_ms)
+        cur = self.cur
+        for idx, x, y in self.cells:
+            tr, tg, tb = self.colour(x, y)
+            c = cur[idx]
+            c[0] += (tr - c[0]) * k; c[1] += (tg - c[1]) * k; c[2] += (tb - c[2]) * k
+        return Grid.out(cur, self.bri)
+
+# --------------------------------------------------------------------------------------
 # aurora
 # --------------------------------------------------------------------------------------
 class Aurora(Anim):
@@ -1089,6 +1193,7 @@ ANIMATIONS_2D = {
     'plasma': Plasma,
     'lava': Lava,
     'blobs': Blobs,
+    'life': Life,
     'aurora': Aurora,
     'scroll': Scroll,
     'face': Face,
