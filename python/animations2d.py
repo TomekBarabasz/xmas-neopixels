@@ -196,8 +196,12 @@ class Plasma(Anim):
 class Lava(Anim):
     """Lava lamp : metaballs slowly rising and sinking, merging with each other and with
     the pool at the bottom / top. Field value goes through a soft threshold so blobs
-    have a glowing rim instead of a hard edge."""
-    DEFAULTS = dict(speed=500, n_blobs=6, size=100, palette=0, brightness=100, flip=0)
+    have a glowing rim instead of a hard edge.
+    merge : how eagerly neighbouring blobs flow together = from what distance (in 1/100 of
+    a lamp row) their surfaces reach for each other. 0 = blobs only overlap, more = thicker
+    bridges that last longer. Distant blobs do not affect each other, whatever the value."""
+    DEFAULTS = dict(speed=500, n_blobs=6, size=100, palette=0, merge=400, brightness=100, flip=0)
+    EDGE = 0.84     # field value at the surface of a blob (where the lut leaves the background)
     COLORS = [
         # background,  rim,          body,          core
         ((25, 0, 30), (200, 10, 0), (255, 90, 0), (255, 200, 40)),    # 0 classic
@@ -229,14 +233,26 @@ class Lava(Anim):
             y = g.hh * 1.05 * (1.5 * s - 0.5 * s * s * s)
             x = b.x0 + math.sin(b.wx * t + b.px) * g.hw * 0.25
             # squeeze a little while moving fast
-            balls.append((x, y, b.r * b.r))
+            # radius of the surface : where r^2 / (d^2 + 1) == EDGE
+            balls.append((x, y, math.sqrt(max(0.0, b.r * b.r / self.EDGE - 1.0))))
         px = g.black()
         lut = self.lut
         hh = g.hh
+        # Blobs are joined with a smooth minimum of the distances to their surfaces : surfaces
+        # closer than ~k grow a bridge, the field of a far blob fades out exponentially (summing
+        # 1/d^2 fields instead would light up the whole wall when the reach is increased).
+        k = max(0.2, self.p.merge / 100.0)
+        exp, sqrt, log = math.exp, math.sqrt, math.log
         for idx, _, _, X, Y in g.pts:
-            f = 0.0
-            for x, y, r2 in balls:
-                f += r2 / ((X - x) ** 2 + (Y - y) ** 2 + 1.0)
+            sw = swr = 0.0
+            for x, y, R in balls:
+                w = exp(-(sqrt((X - x) ** 2 + (Y - y) ** 2) - R) / k)
+                sw += w
+                swr += w * R
+            R = swr / sw                        # radius of the blob(s) that matter here
+            d = max(0.0, R - k * log(sw))       # distance to the centre of the merged shape
+            # same profile as a single metaball : EDGE at the surface, brighter inside
+            f = self.EDGE * (R * R + 1.0) / (d * d + 1.0)
             # pools of lava at the bottom and (smaller) at the top
             wob = math.sin(X * 0.35 + t * 0.5)
             f += max(0.0, (Y - hh + 3.0 + wob) * 0.45)
