@@ -185,6 +185,8 @@ namespace
 const ColorStop LAVA_CLASSIC[] = { {0,{25,0,30}}, {107,{25,0,30}}, {133,{200,10,0}}, {173,{255,90,0}},  {255,{255,200,40}} };
 const ColorStop LAVA_BLUE[]    = { {0,{0,8,40}},  {107,{0,8,40}},  {133,{0,90,200}}, {173,{0,220,180}}, {255,{200,255,220}} };
 const ColorStop LAVA_PINK[]    = { {0,{30,0,0}},  {107,{30,0,0}},  {133,{170,0,110}},{173,{255,40,160}},{255,{255,190,230}} };
+// field value at the surface of a blob (where the palette leaves the background)
+constexpr float LAVA_EDGE = 0.84f;
 const ColorStop LAVA_XMAS[]    = { {0,{0,25,0}},  {107,{0,25,0}},  {133,{160,0,0}},  {173,{255,20,10}}, {255,{255,220,200}} };
 }
 LavaAnimation::LavaAnimation(LedStrip *strip, int datasize, void *data, const Strips* lines, RandomGenerator* rand) :
@@ -196,7 +198,10 @@ LavaAnimation::LavaAnimation(LedStrip *strip, int datasize, void *data, const St
     const auto palette    = decode_safe<uint8_t> (data, datasize, 0);
     const auto brightness = decode_safe<uint8_t> (data, datasize, 100);
     const auto flip       = decode_safe<uint8_t> (data, datasize, 0);
+    // added later, so it goes last : commands without it stay valid
+    const auto merge_     = decode_safe<uint16_t>(data, datasize, 400);
     init(lines, speed_, brightness, flip != 0);
+    merge = max(0.2f, merge_ / 100.0f);
     n_blobs = clamp<uint8_t>(n_blobs_, 1, MAX_BLOBS);
     for (int i=0; i<n_blobs; ++i)
     {
@@ -207,7 +212,8 @@ LavaAnimation::LavaAnimation(LedStrip *strip, int datasize, void *data, const St
         b.wy = randomRange(rand, 0.10f, 0.25f);
         b.py = randomRange(rand, 0.0f, TWO_PI);
         const float r = randomRange(rand, 3.0f, 5.2f) * size / 100.0f;
-        b.r2 = r * r;
+        // where the field of a single metaball r^2 / (d^2 + 1) equals LAVA_EDGE
+        b.R = sqrtf(max(0.0f, r * r / LAVA_EDGE - 1.0f));
     }
     switch (palette % NUM_PALETTES)
     {
@@ -217,8 +223,8 @@ LavaAnimation::LavaAnimation(LedStrip *strip, int datasize, void *data, const St
         case 2: makeLut(LAVA_PINK,    5); break;
         case 3: makeLut(LAVA_XMAS,    5); break;
     }
-    ESP_LOGI("Lava", "Lava animation : speed %d n_blobs %d size %d palette %d brightness %d flip %d",
-             speed_, n_blobs, size, palette, brightness, flip);
+    ESP_LOGI("Lava", "Lava animation : speed %d n_blobs %d size %d palette %d brightness %d flip %d merge %d",
+             speed_, n_blobs, size, palette, brightness, flip, merge_);
 }
 void LavaAnimation::render(double t)
 {
@@ -233,22 +239,162 @@ void LavaAnimation::render(double t)
         bx[i] = b.x0 + fsin(phase(t, b.wx) + b.px) * grid->hw * 0.25f;
     }
     const float wob_ph = phase(t, 0.5);
+    const float k = merge;
 
     const Grid2D::Point* p = grid->points;
     for (int i=0; i<grid->count; ++i, ++p)
     {
         const float X = p->x, Y = p->y;
-        float f = 0.0f;
+        // Blobs are joined with a smooth minimum of the distances to their surfaces : surfaces
+        // closer than ~merge grow a bridge, a far blob has no influence.
+        float sw = 0.0f, swr = 0.0f;
         for (int j=0; j<n_blobs; ++j)
         {
             const float dx = X - bx[j], dy = Y - by[j];
-            f += blobs[j].r2 / (dx * dx + dy * dy + 1.0f);
+            const float w = expf(min(-(sqrtf(dx * dx + dy * dy) - blobs[j].R) / k, 60.0f));
+            sw += w;
+            swr += w * blobs[j].R;
+        }
+        float f = 0.0f;
+        if (sw > 1e-30f)
+        {
+            const float R = swr / sw;                       // radius of the blob(s) that matter here
+            const float d = max(0.0f, R - k * logf(sw));    // distance to the centre of the merged shape
+            // same profile as a single metaball : LAVA_EDGE at the surface, brighter inside
+            f = LAVA_EDGE * (R * R + 1.0f) / (d * d + 1.0f);
         }
         // pools of lava at the bottom and (smaller) at the top
         const float wob = fsin(X * 0.35f + wob_ph);
         f += max(0.0f, (Y - hh + 3.0f + wob) * 0.45f);
         f += max(0.0f, (-Y - hh + 1.5f - wob) * 0.45f);
         put(p->idx, lut[min(255, int(f * 128.0f))]);
+    }
+}
+
+// ------------------------------------------------------------------------------------
+// colour blobs
+// ------------------------------------------------------------------------------------
+namespace
+{
+constexpr float BLOBS_EDGE = 1.6f;      // width of the soft edge of a ball, lamp rows
+
+// h 0..1 -> fully saturated colour, 0..255
+inline void hue_to_rgb(float h, float& r, float& g, float& b)
+{
+    h = (h - floorf(h)) * 6.0f;
+    const int i = int(h) % 6;
+    const float f = h - int(h);
+    const float v = 255.0f, q = 255.0f * (1.0f - f), t = 255.0f * f;
+    switch (i)
+    {
+        case 0: r = v; g = t; b = 0; break;
+        case 1: r = q; g = v; b = 0; break;
+        case 2: r = 0; g = v; b = t; break;
+        case 3: r = 0; g = q; b = v; break;
+        case 4: r = t; g = 0; b = v; break;
+        default:r = v; g = 0; b = q; break;
+    }
+}
+}
+BlobsAnimation::BlobsAnimation(LedStrip *strip, int datasize, void *data, const Strips* lines, RandomGenerator* rand) :
+    FieldAnimation(strip)
+{
+    const auto speed_     = decode_safe<uint16_t>(data, datasize, 500);
+    const auto n_balls_   = decode_safe<uint8_t> (data, datasize, 4);
+    const auto radius     = decode_safe<uint16_t>(data, datasize, 300);
+    const auto merge_     = decode_safe<uint16_t>(data, datasize, 200);
+    const auto hue_min    = decode_safe<uint16_t>(data, datasize, 0);
+    const auto hue_max    = decode_safe<uint16_t>(data, datasize, 360);
+    const auto hue_speed_ = decode_safe<int16_t> (data, datasize, 0);
+    const auto attract_   = decode_safe<uint8_t> (data, datasize, 10);
+    const auto brightness = decode_safe<uint8_t> (data, datasize, 100);
+    const auto flip       = decode_safe<uint8_t> (data, datasize, 0);
+    init(lines, speed_, brightness, flip != 0);
+    n_balls = clamp<uint8_t>(n_balls_, 1, MAX_BALLS);
+    merge = max(0.2f, merge_ / 100.0f);
+    attract = attract_ / 100.0f * 0.25f;
+    hue_speed = hue_speed_ / 360.0f;
+    const float span = float(hue_max) - float(hue_min);
+    // a full circle : the last ball must not get the colour of the first one
+    const float hue_step = fabsf(span) >= 360.0f ? span / n_balls : span / max(1, n_balls - 1);
+    for (int i=0; i<n_balls; ++i)
+    {
+        auto & b = balls[i];
+        const float a = randomRange(rand, 0.0f, TWO_PI);
+        b.v = randomRange(rand, 3.0f, 5.5f);
+        b.vx = b.v * fcos(a);
+        b.vy = b.v * fsin(a);
+        b.x = randomRange(rand, -0.8f, 0.8f) * grid->hw;
+        b.y = randomRange(rand, -0.8f, 0.8f) * grid->hh;
+        b.r = radius / 100.0f * randomRange(rand, 0.8f, 1.2f);
+        b.hue = (hue_min + i * hue_step) / 360.0f;
+    }
+    ESP_LOGI("Blobs", "Blobs animation : speed %d n_balls %d radius %d merge %d hue %d..%d hue_speed %d attract %d brightness %d flip %d",
+             speed_, n_balls, radius, merge_, hue_min, hue_max, hue_speed_, attract_, brightness, flip);
+}
+void BlobsAnimation::move(float dt)
+{
+    float cx = 0.0f, cy = 0.0f;
+    for (int i=0; i<n_balls; ++i) { cx += balls[i].x; cy += balls[i].y; }
+    cx /= n_balls;
+    cy /= n_balls;
+    for (int i=0; i<n_balls; ++i)
+    {
+        auto & b = balls[i];
+        b.vx += (cx - b.x) * attract * dt;
+        b.vy += (cy - b.y) * attract * dt;
+        // the pull must not change how fast a ball flies, only where to
+        const float len = sqrtf(b.vx * b.vx + b.vy * b.vy);
+        const float k = len > 0.0f ? b.v / len : 1.0f;
+        b.vx *= k;
+        b.vy *= k;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        // bounce when the edge of the ball reaches the edge of the wall
+        const float mx = max(0.0f, grid->hw - b.r * 0.6f), my = max(0.0f, grid->hh - b.r * 0.6f);
+        if (b.x > mx)  { b.x = mx;  b.vx = -fabsf(b.vx); }
+        if (b.x < -mx) { b.x = -mx; b.vx = fabsf(b.vx); }
+        if (b.y > my)  { b.y = my;  b.vy = -fabsf(b.vy); }
+        if (b.y < -my) { b.y = -my; b.vy = fabsf(b.vy); }
+    }
+}
+void BlobsAnimation::render(double t)
+{
+    move(min(dt * speed / 500.0f, 0.2f));
+    const float drift = float(fmod(t * hue_speed, 1.0));
+    float cr[MAX_BALLS], cg[MAX_BALLS], cb[MAX_BALLS];
+    for (int j=0; j<n_balls; ++j) hue_to_rgb(balls[j].hue + drift, cr[j], cg[j], cb[j]);
+    const float k = merge;
+    const float far = 12.0f * k + BLOBS_EDGE;       // too far to matter
+
+    const Grid2D::Point* p = grid->points;
+    for (int i=0; i<grid->count; ++i, ++p)
+    {
+        const float X = p->x, Y = p->y;
+        float sw = 0.0f, r = 0.0f, g = 0.0f, b = 0.0f;
+        for (int j=0; j<n_balls; ++j)
+        {
+            const float dx = X - balls[j].x, dy = Y - balls[j].y;
+            const float d = sqrtf(dx * dx + dy * dy) - balls[j].r;
+            if (d > far) continue;
+            float w = expf(min(-d / k, 25.0f));     // limited : w^3 must fit in a float
+            sw += w;
+            // the colour changes over a much shorter distance than the shape : merged balls
+            // keep their own colours, only the seam between them is blended
+            w *= w * w;
+            r += w * cr[j]; g += w * cg[j]; b += w * cb[j];
+        }
+        if (sw <= 0.0f) continue;
+        // smooth minimum of the distances to the surfaces : < 0 inside the (merged) shape
+        const float D = -k * logf(sw);
+        float v = 0.5f - D / BLOBS_EDGE;
+        if (v <= 0.0f) continue;
+        v = v >= 1.0f ? 1.0f : v * v * (3.0f - 2.0f * v);
+        // colours blended by the influence of each ball, kept as vivid as a single colour
+        const float m = max(r, max(g, b));
+        if (m <= 0.0f) continue;
+        const float s = v * 255.0f / m;
+        put(p->idx, r * s, g * s, b * s);
     }
 }
 

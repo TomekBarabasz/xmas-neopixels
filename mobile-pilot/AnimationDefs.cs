@@ -163,7 +163,7 @@ public static class AnimationCatalog
 {
     // animation ids, see Animation::create in components/neopixels/animations.cpp
     private const byte CmdSetMaxCurrent = 4;
-    private const ushort Random = 3, RandomWalk = 12, DigitalRain = 13, Plasma = 15, Lava = 16, Aurora = 17, Scroll = 18;
+    private const ushort Random = 3, RandomWalk = 12, DigitalRain = 13, Plasma = 15, Lava = 16, Aurora = 17, Scroll = 18, Blobs = 19;
 
     private static AnimationDef MakeRandom(string key, string title, string bg, string fg, int delayNew, int delayFade, int fade) =>
         new(key, title, Random, bg, fg,
@@ -222,6 +222,18 @@ public static class AnimationCatalog
             new ParamDef('B', "blobs", 6, 1, 12),
             new ParamDef('H', "blob size (100 = normal)", 100, 40, 200),
             new ParamDef('B', "palette", 0, 0, 3) { Choices = new[] { "classic", "blue", "pink", "xmas" } },
+            Brightness(),
+            Flip(),
+            new ParamDef('H', "merging of blobs (0 = only overlap)", 400, 0, 800) { Step = 10 }),
+        new("blobs", "colour\nblobs", Blobs, "#D35400", "#FFFFFF",
+            Speed(),
+            new ParamDef('B', "balls", 4, 1, 8),
+            new ParamDef('H', "ball radius (100 = 1 lamp row)", 300, 100, 800) { Step = 10 },
+            new ParamDef('H', "merging of balls (0 = never)", 200, 0, 600) { Step = 10 },
+            new ParamDef('H', "hue min", 0, 0, 360),
+            new ParamDef('H', "hue max", 360, 0, 360),
+            new ParamDef('h', "hue drift [deg/s]", 0, -90, 90),
+            new ParamDef('B', "attraction (0 = free flight)", 10, 0, 100),
             Brightness(),
             Flip()),
         new("aurora", "aurora", Aurora, "#16A085", "#FFFFFF",

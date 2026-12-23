@@ -75,10 +75,36 @@ protected:
         float x0;       // home column position
         float wx,px;    // horizontal wobble : angular speed, phase
         float wy,py;    // vertical travel : angular speed, phase
-        float r2;       // radius ^ 2
+        float R;        // radius of the surface
     };
     Blob blobs[MAX_BLOBS];
     uint8_t n_blobs;
+    float merge;        // reach of the bridges between blobs, lamp rows
+};
+
+// A few small balls, each in its own colour, wandering over a black wall; balls that come
+// close flow into one shape and part again.
+class BlobsAnimation : public FieldAnimation
+{
+public:
+    static constexpr int MAX_BALLS = 8;
+    BlobsAnimation(LedStrip *strip, int datasize, void *data, const Strips*, RandomGenerator*);
+protected:
+    void render(double t) override;
+    void move(float dt);
+    struct Ball
+    {
+        float x,y;
+        float vx,vy;
+        float v;        // speed, lamp rows / s
+        float r;
+        float hue;      // 0..1
+    };
+    Ball balls[MAX_BALLS];
+    uint8_t n_balls;
+    float merge;        // reach of the bridges between balls, lamp rows
+    float attract;
+    float hue_speed;    // turns / s
 };
 
 class AuroraAnimation : public FieldAnimation
