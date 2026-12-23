@@ -261,6 +261,92 @@ class Lava(Anim):
         return px
 
 # --------------------------------------------------------------------------------------
+# colour blobs
+# --------------------------------------------------------------------------------------
+class Blobs(Anim):
+    """A few small balls, each in its own colour, wandering over a black wall. Balls that come
+    close grow a bridge, flow into one shape (the colours blend along the way) and part again.
+    radius : 1/100 of a lamp row, every ball gets 80..120 % of it
+    merge  : from what distance the surfaces reach for each other (1/100 of a row), 0 = never
+    hue_min / hue_max : the balls are spread evenly over this range (degrees)
+    hue_speed : degrees per second all colours drift by
+    attract : pull towards the common centre, 0 = free flight, more = they meet more often"""
+    DEFAULTS = dict(speed=500, n_balls=4, radius=300, merge=200, hue_min=0, hue_max=360, hue_speed=0,
+                    attract=10, brightness=100, flip=0)
+    EDGE = 1.6      # width of the soft edge of a ball, lamp rows
+
+    def setup(self):
+        rnd = random.Random(11)
+        g, n = self.g, max(1, self.p.n_balls)
+        span = self.p.hue_max - self.p.hue_min
+        # a full circle : the last ball must not get the colour of the first one
+        step = span / n if abs(span) >= 360 else span / max(1, n - 1)
+        self.balls = []
+        for i in range(n):
+            a = rnd.random() * 2 * math.pi
+            v = rnd.uniform(3.0, 5.5)       # lamp rows per second at speed 500
+            self.balls.append(SimpleNamespace(
+                x=rnd.uniform(-g.hw, g.hw) * 0.8, y=rnd.uniform(-g.hh, g.hh) * 0.8,
+                vx=v * math.cos(a), vy=v * math.sin(a), v=v,
+                r=self.p.radius / 100 * rnd.uniform(0.8, 1.2),
+                hue=(self.p.hue_min + i * step) / 360))
+
+    def move(self, dt):
+        g = self.g
+        n = len(self.balls)
+        cx = sum(b.x for b in self.balls) / n
+        cy = sum(b.y for b in self.balls) / n
+        pull = self.p.attract / 100 * 0.25
+        for b in self.balls:
+            b.vx += (cx - b.x) * pull * dt
+            b.vy += (cy - b.y) * pull * dt
+            # the pull must not change how fast a ball flies, only where to
+            k = b.v / (math.hypot(b.vx, b.vy) or 1.0)
+            b.vx *= k
+            b.vy *= k
+            b.x += b.vx * dt
+            b.y += b.vy * dt
+            # bounce when the edge of the ball reaches the edge of the wall
+            mx, my = max(0.0, g.hw - b.r * 0.6), max(0.0, g.hh - b.r * 0.6)
+            if b.x > mx:  b.x, b.vx = mx, -abs(b.vx)
+            if b.x < -mx: b.x, b.vx = -mx, abs(b.vx)
+            if b.y > my:  b.y, b.vy = my, -abs(b.vy)
+            if b.y < -my: b.y, b.vy = -my, abs(b.vy)
+
+    def step(self, dt):
+        dts = dt * self.p.speed / 500
+        self.t += dts
+        self.move(min(dts, 0.2))
+        drift = self.t * self.p.hue_speed / 360
+        balls = [(b.x, b.y, b.r, hsv(b.hue + drift)) for b in self.balls]
+        k = max(0.2, self.p.merge / 100.0)
+        edge = self.EDGE
+        exp, sqrt, log = math.exp, math.sqrt, math.log
+        px = self.g.black()
+        for idx, _, _, X, Y in self.g.pts:
+            sw = r = g_ = b_ = 0.0
+            for x, y, R, col in balls:
+                d = sqrt((X - x) ** 2 + (Y - y) ** 2) - R
+                if d > 12 * k + edge: continue          # too far to matter
+                w = exp(-d / k)
+                sw += w
+                # the colour changes over a much shorter distance than the shape : merged balls
+                # keep their own colours, only the seam between them is blended
+                w *= w * w
+                r += w * col[0]; g_ += w * col[1]; b_ += w * col[2]
+            if sw <= 0.0: continue
+            # smooth minimum of the distances to the surfaces : < 0 inside the (merged) shape
+            D = -k * log(sw)
+            v = 0.5 - D / edge
+            if v <= 0.0: continue
+            v = 1.0 if v >= 1.0 else v * v * (3 - 2 * v)
+            # colours blended by the influence of each ball, kept as vivid as a single colour
+            m = max(r, g_, b_)
+            s = v * 255.0 / m * self.bri
+            px[idx] = to_rgb((r * s, g_ * s, b_ * s))
+        return px
+
+# --------------------------------------------------------------------------------------
 # aurora
 # --------------------------------------------------------------------------------------
 class Aurora(Anim):
@@ -1002,6 +1088,7 @@ class Demo(Anim):
 ANIMATIONS_2D = {
     'plasma': Plasma,
     'lava': Lava,
+    'blobs': Blobs,
     'aurora': Aurora,
     'scroll': Scroll,
     'face': Face,
