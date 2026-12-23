@@ -683,6 +683,7 @@ Animation* Animation::create(LedStrip*strip,int animation_id, void* data, const 
         case 17: return new AuroraAnimation(strip, animation_data_size, data, strips, random);
         case 18: return new ScrollAnimation(strip, animation_data_size, data, strips, random);
         case 19: return new BlobsAnimation(strip, animation_data_size, data, strips, random);
+        case 20: return new LifeAnimation(strip, animation_data_size, data, strips, random);
     }
 }
 }

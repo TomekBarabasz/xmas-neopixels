@@ -30,5 +30,7 @@ lava 16 H:500 B:6 H:100 B:0 B:100 B:0 H:400
 lava-blue 16 H:500 B:6 H:100 B:1 B:100 B:0 H:400
 #blobs H:speed B:n_balls H:radius H:merge H:hue_min H:hue_max h:hue_speed B:attract B:brightness B:flip
 blobs 19 H:500 B:4 H:300 H:200 H:0 H:360 h:0 B:10 B:100 B:0
+#life H:speed B:rule B:max_age H:hue_min H:hue_max B:min_density B:max_density H:fade_ms B:wrap B:brightness B:flip
+life 20 H:500 B:0 B:30 H:60 H:260 B:25 B:33 H:150 B:1 B:100 B:0
 #aurora H:speed B:brightness B:flip
 aurora 17 H:500 B:100 B:0

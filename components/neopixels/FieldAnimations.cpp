@@ -399,6 +399,175 @@ void BlobsAnimation::render(double t)
 }
 
 // ------------------------------------------------------------------------------------
+// game of life
+// ------------------------------------------------------------------------------------
+namespace
+{
+constexpr float LIFE_GEN_S = 0.25f;     // seconds per generation at speed 500
+struct LifeRule { uint16_t born, survive; };
+// B3/S234, B3/S1234, classic B3/S23
+const LifeRule LIFE_RULES[LifeAnimation::NUM_RULES] = {
+    { 1 << 3, (1 << 2) | (1 << 3) | (1 << 4) },
+    { 1 << 3, (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) },
+    { 1 << 3, (1 << 2) | (1 << 3) } };
+inline int randomInt(RandomGenerator* rand, int a, int b)       // a..b
+{
+    return a + int(rand->make_random() % uint32_t(b - a + 1));
+}
+}
+LifeAnimation::LifeAnimation(LedStrip *strip, int datasize, void *data, const Strips* lines, RandomGenerator* rand_) :
+    FieldAnimation(strip), rand(rand_)
+{
+    const auto speed_     = decode_safe<uint16_t>(data, datasize, 500);
+    const auto rule       = decode_safe<uint8_t> (data, datasize, 0);
+    const auto max_age_   = decode_safe<uint8_t> (data, datasize, 30);
+    const auto hue_min_   = decode_safe<uint16_t>(data, datasize, 60);
+    const auto hue_max_   = decode_safe<uint16_t>(data, datasize, 260);
+    min_density           = decode_safe<uint8_t> (data, datasize, 25);
+    max_density           = decode_safe<uint8_t> (data, datasize, 33);
+    const auto fade_ms_   = decode_safe<uint16_t>(data, datasize, 150);
+    const auto wrap_      = decode_safe<uint8_t> (data, datasize, 1);
+    const auto brightness = decode_safe<uint8_t> (data, datasize, 100);
+    const auto flip       = decode_safe<uint8_t> (data, datasize, 0);
+    init(lines, speed_, brightness, flip != 0);
+    max_age = clamp<uint8_t>(max_age_, 2, 250);
+    hue_min = hue_min_ / 360.0f;
+    hue_max = hue_max_ / 360.0f;
+    fade_ms = fade_ms_;
+    wrap = wrap_ != 0;
+    born_mask = LIFE_RULES[rule % NUM_RULES].born;
+    survive_mask = LIFE_RULES[rule % NUM_RULES].survive;
+
+    W = grid->cols;
+    H = grid->rows;
+    age  = new uint8_t[W * H]();
+    next = new uint8_t[W * H]();
+    life = new uint8_t[W * H];
+    for (int i=0; i<W*H; ++i) life[i] = 1;
+    sow(0.4f, true);
+    // every lamp shows the nearest cell (shorter strips are stretched, see Grid2D)
+    lamp_cell = new uint16_t[grid->count];
+    cur = new float[grid->count * 3]();
+    for (int i=0; i<grid->count; ++i)
+    {
+        const auto & p = grid->points[i];
+        lamp_cell[i] = p.col * H + min(H - 1, int(p.row + 0.5f));
+    }
+    ESP_LOGI("Life", "Life animation : speed %d rule %d max_age %d hue %d..%d density %d..%d fade_ms %d wrap %d brightness %d flip %d",
+             speed_, rule, max_age, hue_min_, hue_max_, min_density, max_density, fade_ms_, wrap_, brightness, flip);
+}
+LifeAnimation::~LifeAnimation()
+{
+    delete[] age;
+    delete[] next;
+    delete[] life;
+    delete[] lamp_cell;
+    delete[] cur;
+}
+int LifeAnimation::lifespan()
+{
+    return randomInt(rand, max(1, max_age / 2), max_age);
+}
+int LifeAnimation::alive() const
+{
+    int n = 0;
+    for (int i=0; i<W*H; ++i) n += age[i] != 0;
+    return n;
+}
+void LifeAnimation::sow(float p, bool any_age)
+{
+    for (int i=0; i<W*H; ++i)
+    {
+        if (age[i] == 0 && random01(rand) < p)
+        {
+            life[i] = lifespan();
+            age[i] = any_age ? randomInt(rand, 1, life[i]) : 1;
+        }
+    }
+}
+void LifeAnimation::nextGeneration()
+{
+    // too crowded : only some of the cells that should be born are
+    const float over = alive() * 100.0f / (W * H) - max_density;
+    const float birth_p = over <= 0.0f ? 1.0f : max(0.2f, 1.0f - over * 0.12f);
+    for (int x=0; x<W; ++x)
+    {
+        for (int y=0; y<H; ++y)
+        {
+            int n = 0;
+            for (int dx=-1; dx<=1; ++dx)
+            {
+                for (int dy=-1; dy<=1; ++dy)
+                {
+                    if (dx == 0 && dy == 0) continue;
+                    int xx = x + dx, yy = y + dy;
+                    if (wrap) {
+                        xx = (xx + W) % W;
+                        yy = (yy + H) % H;
+                    } else if (xx < 0 || xx >= W || yy < 0 || yy >= H) {
+                        continue;
+                    }
+                    n += cell(age, xx, yy) != 0;
+                }
+            }
+            const int a = cell(age, x, y);
+            uint8_t v = 0;
+            if (a)
+            {
+                if (((survive_mask >> n) & 1) && a + 1 <= cell(life, x, y)) v = a + 1;
+            }
+            else if (((born_mask >> n) & 1) && (birth_p >= 1.0f || random01(rand) < birth_p))
+            {
+                v = 1;
+                cell(life, x, y) = lifespan();
+            }
+            cell(next, x, y) = v;
+        }
+    }
+    uint8_t* tmp = age; age = next; next = tmp;
+    const float d = alive() * 100.0f / (W * H);
+    if (d < min_density) {
+        sow((min_density - d) / 100.0f + 0.03f, false);
+    }
+}
+void LifeAnimation::render(double)
+{
+    wait -= dt * speed / 500.0f;
+    int steps = 0;
+    while (wait <= 0.0f && steps < 4)
+    {
+        wait += LIFE_GEN_S;
+        if (!first) nextGeneration();
+        ++steps;
+    }
+    if (wait <= 0.0f) wait = LIFE_GEN_S;
+    first = false;
+
+    const float k = fade_ms <= 0.0f ? 1.0f : 1.0f - expf(-dt * 1000.0f / fade_ms);
+    for (int i=0; i<grid->count; ++i)
+    {
+        const int c = lamp_cell[i];
+        float tr = 0.0f, tg = 0.0f, tb = 0.0f;
+        const int a = age[c];
+        if (a)
+        {
+            // 0 = newborn .. 1 = about to die
+            const float f = min(1.0f, float(a - 1) / max(1, life[c] - 1));
+            hue_to_rgb(hue_min + (hue_max - hue_min) * f, tr, tg, tb);
+            // newborn : bright and a little pale, old : dark and saturated
+            const float s = 0.55f + 0.45f * min(1.0f, f * 4.0f);
+            const float x = 1.0f - 0.88f * f;
+            const float v = x * sqrtf(x);
+            const float white = 255.0f * (1.0f - s);
+            tr = v * (white + s * tr); tg = v * (white + s * tg); tb = v * (white + s * tb);
+        }
+        float* p = cur + i * 3;
+        p[0] += (tr - p[0]) * k; p[1] += (tg - p[1]) * k; p[2] += (tb - p[2]) * k;
+        put(grid->points[i].idx, p[0], p[1], p[2]);
+    }
+}
+
+// ------------------------------------------------------------------------------------
 // aurora
 // ------------------------------------------------------------------------------------
 namespace

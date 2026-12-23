@@ -163,7 +163,7 @@ public static class AnimationCatalog
 {
     // animation ids, see Animation::create in components/neopixels/animations.cpp
     private const byte CmdSetMaxCurrent = 4;
-    private const ushort Random = 3, RandomWalk = 12, DigitalRain = 13, Plasma = 15, Lava = 16, Aurora = 17, Scroll = 18, Blobs = 19;
+    private const ushort Random = 3, RandomWalk = 12, DigitalRain = 13, Plasma = 15, Lava = 16, Aurora = 17, Scroll = 18, Blobs = 19, Life = 20;
 
     private static AnimationDef MakeRandom(string key, string title, string bg, string fg, int delayNew, int delayFade, int fade) =>
         new(key, title, Random, bg, fg,
@@ -234,6 +234,18 @@ public static class AnimationCatalog
             new ParamDef('H', "hue max", 360, 0, 360),
             new ParamDef('h', "hue drift [deg/s]", 0, -90, 90),
             new ParamDef('B', "attraction (0 = free flight)", 10, 0, 100),
+            Brightness(),
+            Flip()),
+        new("life", "game\nof life", Life, "#27AE60", "#FFFFFF",
+            Speed(),
+            new ParamDef('B', "rule", 0, 0, 2) { Choices = new[] { "never ending", "calm maze", "classic" } },
+            new ParamDef('B', "life span [generations]", 30, 4, 120),
+            new ParamDef('H', "hue of a newborn cell", 60, 0, 360),
+            new ParamDef('H', "hue of an old cell", 260, 0, 360),
+            new ParamDef('B', "sow new cells below [% alive]", 25, 0, 50),
+            new ParamDef('B', "fewer births above [% alive]", 33, 10, 60),
+            new ParamDef('H', "fade [ms]", 150, 0, 500) { Step = 10 },
+            new ParamDef('B', "wrap around the edges", 1, 0, 1) { IsToggle = true },
             Brightness(),
             Flip()),
         new("aurora", "aurora", Aurora, "#16A085", "#FFFFFF",

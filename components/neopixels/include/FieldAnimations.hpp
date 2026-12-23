@@ -107,6 +107,39 @@ protected:
     float hue_speed;    // turns / s
 };
 
+// Game of life that never ends : cells also survive with 4 neighbours and die of old age,
+// they change colour and get darker as they age. See python/animations2d.py (Life).
+class LifeAnimation : public FieldAnimation
+{
+public:
+    static constexpr int NUM_RULES = 3;
+    LifeAnimation(LedStrip *strip, int datasize, void *data, const Strips*, RandomGenerator*);
+    ~LifeAnimation();
+protected:
+    void render(double t) override;
+    void sow(float p, bool any_age);
+    void nextGeneration();
+    int lifespan();
+    int alive() const;
+    uint8_t& cell(uint8_t* a, int x, int y) const { return a[x * H + y]; }
+
+    RandomGenerator* rand;
+    int W {0}, H {0};
+    uint8_t* age {nullptr};     // 0 = dead, else generations lived + 1
+    uint8_t* next {nullptr};
+    uint8_t* life {nullptr};    // age at which the cell dies
+    uint16_t* lamp_cell {nullptr};  // cell shown by every lamp
+    float* cur {nullptr};       // current colour of every lamp, r,g,b
+    uint16_t born_mask, survive_mask;   // bit n : n neighbours
+    uint8_t max_age;
+    uint8_t min_density, max_density;   // %
+    float hue_min, hue_max;     // turns
+    float fade_ms;
+    bool wrap;
+    bool first {true};
+    float wait {0};             // time to the next generation, s
+};
+
 class AuroraAnimation : public FieldAnimation
 {
 public:

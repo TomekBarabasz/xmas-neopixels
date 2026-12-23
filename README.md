@@ -28,6 +28,7 @@ All parameters are optional (missing ones get the default), `speed` 500 = normal
 | 16 | lava   | `H speed=500, B n_blobs=6, H size=100, B palette=0 (classic, blue, pink, xmas), B brightness=100, B flip=0, H merge=400` |
 | 17 | aurora | `H speed=500, B brightness=100, B flip=0` |
 | 19 | blobs  | `H speed=500, B n_balls=4, H radius=300, H merge=200, H hue_min=0, H hue_max=360, h hue_speed=0, B attract=10, B brightness=100, B flip=0` (`radius`, `merge` : 1/100 of a lamp row) |
+| 20 | life   | `H speed=500, B rule=0 (B3/S234, B3/S1234, classic), B max_age=30, H hue_min=60, H hue_max=260, B min_density=25, B max_density=33, H fade_ms=150, B wrap=1, B brightness=100, B flip=0` |
 | 18 | scroll | text scroller, parameters and their order are described in `components/neopixels/include/ScrollAnimation.hpp`; the text goes last (`B` length + ASCII) |
 
 The controller remembers the last started animation with its parameters (NVS) and starts it again after a restart.
